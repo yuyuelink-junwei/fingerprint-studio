@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+build/kernel/*
+!build/kernel/.keep
+*.log
+.env
+data/
+
+.gh-*
+shots/
+*.tsbuildinfo

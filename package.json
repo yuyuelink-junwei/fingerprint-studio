@@ -1,0 +1,92 @@
+{
+  "name": "fingerprint-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "指纹浏览器工作台 — 基于 fingerprint-chromium 的本地多环境启动器",
+  "main": "dist/main.cjs",
+  "author": "FP Studio",
+  "license": "BSD-3-Clause",
+  "packageManager": "pnpm@11.28.5",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "build:installer": "node scripts/build.mjs && node scripts/make-license-rtf.mjs && electron-builder --win nsis",
+    "build:dir": "node scripts/build.mjs && electron-builder --win dir",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test tests/",
+    "selftest": "node scripts/selftest.mjs",
+    "kernel:download": "node scripts/download-kernel.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/noto-sans-sc": "^6.0.0",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^5.0.4",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.12",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  },
+  "build": {
+    "appId": "com.fpstudio.launcher",
+    "productName": "FingerprintStudio",
+    "copyright": "Copyright © 2026 FP Studio",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/kernel",
+        "to": "kernel",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "resources/THIRD-PARTY-LICENSES.md",
+        "to": "THIRD-PARTY-LICENSES.md"
+      },
+      {
+        "from": "build/LICENSE.txt",
+        "to": "LICENSE.txt"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "FingerprintStudio-Setup-${version}-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "指纹浏览器工作台",
+      "uninstallerIcon": "build/icon.ico",
+      "installerIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "license": "build/LICENSE.rtf",
+      "include": "build/installer.nsh",
+      "artifactName": "FingerprintStudio-Setup-${version}-x64.${ext}"
+    }
+  }
+}

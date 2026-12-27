@@ -1,0 +1,36 @@
+指纹浏览器工作台（Fingerprint Studio）— 安装许可说明
+
+一、本软件包含的组件
+
+1. 启动器（本软件自有部分，下称“启动器”）
+   启动器为你提供环境管理、指纹参数组装、代理认证转发、内核下载与校验等功能。
+
+2. 浏览器内核 fingerprint-chromium
+   内核由第三方项目 fingerprint-chromium（https://github.com/adryfish/fingerprint-chromium）编译发布，
+   该项目基于 Ungoogled Chromium（https://github.com/ungoogled-software/ungoogled-chromium）。
+   内核以 BSD-3-Clause 许可分发，版权归其原作者所有。本安装包仅原样分发该二进制，
+   不修改、不替换其版权与许可声明，详见安装目录下的 THIRD-PARTY-LICENSES.md。
+
+3. 开源依赖
+   Electron、React、Vite、esbuild、electron-builder 等，均为 MIT 等宽松许可，
+   其许可全文见 THIRD-PARTY-LICENSES.md。
+
+二、使用须知
+
+1. 本软件是本地工具，所有环境配置与浏览器数据都保存在你本机的数据目录，不上传、不联网同步
+   （仅在测速/归属地查询时由你主动触发，经代理出口请求公开接口）。
+
+2. 浏览器内核的指纹伪装能力有限且并非不可检测，任何站点都可能识别异常。
+   请勿将本工具用于违反法律法规或侵犯他人权益的用途，包括但不限于批量注册虚假账号、
+   欺诈、绕过平台安全风控窃取他人数据等。使用者对自身行为承担全部责任。
+
+3. fingerprint-chromium 不提供任何技术支持；本启动器与该项目作者无隶属关系。
+
+三、安装行为说明
+
+1. 安装过程中会在注册表 HKCU\Software\FingerprintStudio 写入安装路径，仅用于升级与卸载识别。
+
+2. 卸载时会询问是否删除用户数据（%APPDATA%\FingerprintStudio，若你在设置里改过数据目录则为该目录）。
+   默认保留。
+
+继续安装即表示你已阅读并同意上述说明。

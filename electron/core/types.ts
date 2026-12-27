@@ -1,0 +1,175 @@
+/**
+ * 领域模型定义。core 目录下的代码不依赖 electron，可被独立测试。
+ */
+
+export type OsPlatform = 'windows' | 'linux' | 'macos';
+export type Brand = 'Chrome' | 'Edge' | 'Opera' | 'Vivaldi' | 'Chromium';
+export type ProxyProtocol = 'http' | 'https' | 'socks5';
+export type WebRtcMode = 'proxy-only' | 'default';
+
+/** `--disable-spoofing` 对应的五个可关闭项（Chrome 144+） */
+export interface SpoofingSwitches {
+  font: boolean;
+  audio: boolean;
+  canvas: boolean;
+  clientrects: boolean;
+  gpu: boolean;
+}
+
+export const SPOOFING_KEYS = ['font', 'audio', 'canvas', 'clientrects', 'gpu'] as const;
+
+/** 代理配置。密码只以 DPAPI 密文保存，永不落地明文。 */
+export interface ProxyConfig {
+  id: string;
+  name: string;
+  protocol: ProxyProtocol;
+  host: string;
+  port: number;
+  username: string;
+  /** DPAPI(当前用户) 加密后的 base64；空账号时为空串 */
+  passwordEnc: string;
+  note: string;
+  createdAt: number;
+  updatedAt: number;
+  lastTest?: ProxyTestResult;
+}
+
+export interface ProxyTestResult {
+  at: number;
+  ok: boolean;
+  latencyMs?: number;
+  ip?: string;
+  country?: string;
+  countryCode?: string;
+  region?: string;
+  city?: string;
+  timezone?: string;
+  error?: string;
+}
+
+/** 单个环境（浏览器实例配置）。指纹生成后固定保存。 */
+export interface Profile {
+  id: string;
+  name: string;
+  group: string;
+  note: string;
+  createdAt: number;
+  updatedAt: number;
+
+  // 指纹核心
+  seed: number;
+  os: OsPlatform;
+  osVersion: string;
+  brand: Brand;
+  brandVersion: string;
+  hardwareConcurrency: number;
+  lang: string;
+  acceptLang: string;
+  timezone: string;
+
+  // 网络
+  proxyId: string | null;
+  webrtcMode: WebRtcMode;
+  geoMatch: boolean;
+
+  // 伪装开关
+  spoofing: SpoofingSwitches;
+
+  // 字段锁定（锁定后重新随机不会改动该字段）
+  locks: Record<string, boolean>;
+
+  // 启动参数
+  windowSize: { width: number; height: number };
+  startUrl: string;
+  extraArgs: string;
+
+  lastLaunchedAt: number | null;
+  /** 最后一次代理出口信息（启动时写入，仅作展示） */
+  lastExit?: { ip?: string; country?: string; timezone?: string; at: number };
+}
+
+export type ProfileField =
+  | 'seed'
+  | 'osVersion'
+  | 'brandVersion'
+  | 'hardwareConcurrency'
+  | 'lang'
+  | 'acceptLang'
+  | 'timezone'
+  | 'windowSize'
+  | 'os'
+  | 'brand';
+
+export const LOCKABLE_FIELDS: ProfileField[] = [
+  'seed',
+  'os',
+  'osVersion',
+  'brand',
+  'brandVersion',
+  'hardwareConcurrency',
+  'lang',
+  'acceptLang',
+  'timezone',
+  'windowSize',
+];
+
+/** 内核清单中的一条版本记录 */
+export interface KernelRelease {
+  version: string;
+  major: number;
+  url: string;
+  fileName: string;
+  sizeBytes?: number;
+  sha256?: string;
+  /** 该版本是否仍支持 GPU 厂商自定义参数（Chrome 144 起移除） */
+  supportsGpuVendorArgs: boolean;
+  /** 该版本是否支持 `--disable-spoofing` */
+  supportsDisableSpoofing: boolean;
+  notes?: string;
+}
+
+export interface KernelInstall {
+  version: string;
+  dir: string;
+  exePath: string;
+  installedAt: number;
+  sha256: string;
+  sizeBytes: number;
+}
+
+export interface AppSettings {
+  id: 'app';
+  kernelVersion: string;
+  /** 自定义内核可执行文件路径（留空则使用受管内核） */
+  customKernelPath: string;
+  dataDir: string;
+  /** 同时运行上限，0 表示不限制 */
+  maxRunning: number;
+  logLevel: 'debug' | 'info' | 'warn' | 'error';
+  defaultStartUrl: string;
+  /** 新建环境默认随机生成 */
+  autoRandomOnCreate: boolean;
+  /** 新建环境默认按代理出口匹配时区/语言 */
+  autoGeoMatch: boolean;
+  /** 关闭页面时最小化到托盘 */
+  minimizeToTray: boolean;
+  updatedAt: number;
+}
+
+export interface RunningState {
+  profileId: string;
+  pid: number;
+  startedAt: number;
+  proxyPort: number;
+  userDataDir: string;
+  args: string[];
+}
+
+export interface ImportBundle {
+  kind: 'fingerprint-studio/profiles';
+  version: 1;
+  exportedAt: number;
+  profiles: Profile[];
+  /** 导入时不包含密码，仅保留 host/port/username 与占位符 */
+  proxies?: Array<Omit<ProxyConfig, 'passwordEnc'> & { passwordEnc?: string }>;
+}

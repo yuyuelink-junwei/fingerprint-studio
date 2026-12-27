@@ -1,0 +1,277 @@
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import type { DocStore } from './db';
+import type { Logger } from './logger';
+import type { AppPaths } from './paths';
+import type { ProfileRepo } from './profiles';
+import type { ProxyRepo } from './proxies';
+import { localeFromExit, probeExitViaProxy, type ExitInfo } from './geo';
+import { buildChromiumArgs } from './fingerprint';
+import { resolveKernel } from './kernel';
+import { LocalProxyForwarder } from './proxy';
+import type { AppSettings } from './types';
+import { profileDataDir } from './paths';
+
+export interface RuntimeEntry {
+  profileId: string;
+  pid: number;
+  startedAt: number;
+  proxyPort: number;
+  userDataDir: string;
+  args: string[];
+  exit?: ExitInfo;
+}
+
+export interface LaunchOutcome {
+  ok: boolean;
+  state?: RuntimeEntry;
+  error?: string;
+  warnings?: string[];
+}
+
+export type LauncherEvent =
+  | { type: 'status'; profileId: string; running: boolean; pid?: number }
+  | { type: 'launched'; profileId: string; state: RuntimeEntry }
+  | { type: 'stopped'; profileId: string; code: number | null }
+  | { type: 'error'; profileId: string; message: string };
+
+interface Live {
+  entry: RuntimeEntry;
+  child: ChildProcess;
+  forwarder?: LocalProxyForwarder;
+  stderrTail: string[];
+}
+
+/**
+ * 启动管理器。
+ * 关键约束（文档 4.1/5）：
+ *  - 每个环境独立 user-data-dir；
+ *  - 同一环境禁止重复启动；
+ *  - 代理连不通时阻止启动，不回退直连。
+ */
+export class Launcher {
+  private live = new Map<string, Live>();
+
+  constructor(
+    private deps: {
+      paths: AppPaths;
+      store: DocStore;
+      log: Logger;
+      settings: () => AppSettings;
+      profiles: ProfileRepo;
+      proxies: ProxyRepo;
+      emit: (evt: LauncherEvent) => void;
+    },
+  ) {}
+
+  list(): RuntimeEntry[] {
+    return [...this.live.values()].map((l) => ({ ...l.entry }));
+  }
+
+  isRunning(profileId: string): boolean {
+    return this.live.has(profileId);
+  }
+
+  get(profileId: string): RuntimeEntry | undefined {
+    const l = this.live.get(profileId);
+    return l ? { ...l.entry } : undefined;
+  }
+
+  async start(profileId: string): Promise<LaunchOutcome> {
+    const { log, emit } = this.deps;
+    if (this.live.has(profileId)) {
+      return { ok: false, error: '该环境已在运行，禁止重复启动' };
+    }
+    const profile = this.deps.profiles.get(profileId);
+    if (!profile) return { ok: false, error: '环境不存在，可能已被删除' };
+
+    const settings = this.deps.settings();
+    if (settings.maxRunning > 0 && this.live.size >= settings.maxRunning) {
+      return { ok: false, error: `已达到同时运行上限（${settings.maxRunning} 个），请先关闭其他环境` };
+    }
+
+    const kernel = resolveKernel(this.deps.paths, this.deps.store, settings);
+    if (!kernel) {
+      return {
+        ok: false,
+        error: `未找到内核 ${settings.kernelVersion}。请先在“设置 → 内核”里下载安装，或指定自定义内核路径`,
+      };
+    }
+
+    // ---- 代理：先建立转发并验证出口，失败即阻止启动 ----
+    let forwarder: LocalProxyForwarder | undefined;
+    let proxyPort = 0;
+    let exit: ExitInfo | undefined;
+    if (profile.proxyId) {
+      const cfg = this.deps.proxies.get(profile.proxyId);
+      if (!cfg) {
+        return { ok: false, error: '绑定的代理不存在，请重新选择代理' };
+      }
+      const upstream = await this.deps.proxies.upstream(cfg);
+      forwarder = new LocalProxyForwarder(upstream, { log });
+      try {
+        proxyPort = await forwarder.listen();
+        exit = await probeExitViaProxy(proxyPort);
+        log.info('代理出口验证通过', { profile: profile.name, ip: exit.ip, country: exit.countryCode });
+      } catch (err) {
+        const message = (err as Error).message;
+        forwarder.close();
+        log.error('代理出口验证失败，已阻止启动', { profile: profile.name, error: message });
+        this.deps.proxies.setLastTest(cfg.id, { at: Date.now(), ok: false, error: message });
+        return { ok: false, error: `代理连接失败，已阻止启动（不会回退直连）：${message}` };
+      }
+    }
+
+    // ---- 组装参数并启动 ----
+    const userDataDir = profileDataDir(this.deps.paths, profile.id);
+    mkdirSync(userDataDir, { recursive: true });
+    const args = buildChromiumArgs(profile, kernel.release ?? {
+      version: kernel.version,
+      major: parseInt(kernel.version.split('.')[0], 10) || 0,
+      url: '',
+      fileName: '',
+      supportsGpuVendorArgs: false,
+      supportsDisableSpoofing: true,
+    }, { proxyPort: profile.proxyId ? proxyPort : null, userDataDir });
+
+    const warnings: string[] = [];
+
+    let child: ChildProcess;
+    try {
+      child = spawn(kernel.exePath, args, {
+        cwd: dirname(kernel.exePath),
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: false,
+        detached: false,
+      });
+    } catch (err) {
+      forwarder?.close();
+      return { ok: false, error: `内核启动失败：${(err as Error).message}` };
+    }
+
+    const entry: RuntimeEntry = {
+      profileId: profile.id,
+      pid: child.pid ?? 0,
+      startedAt: Date.now(),
+      proxyPort,
+      userDataDir,
+      args,
+      exit,
+    };
+
+    const live: Live = { entry, child, forwarder, stderrTail: [] };
+    this.live.set(profile.id, live);
+
+    child.stdout?.on('data', (d: Buffer) => {
+      for (const line of d.toString('utf8').split(/\r?\n/).filter(Boolean)) log.debug('[chromium] ' + line);
+    });
+    child.stderr?.on('data', (d: Buffer) => {
+      const lines = d.toString('utf8').split(/\r?\n/).filter(Boolean);
+      for (const line of lines) {
+        log.debug('[chromium:err] ' + line);
+        live.stderrTail.push(line);
+        if (live.stderrTail.length > 60) live.stderrTail.shift();
+      }
+    });
+
+    child.on('error', (err) => {
+      log.error('内核进程错误', { profile: profile.name, error: err.message });
+      this.cleanup(profile.id, null);
+      emit({ type: 'error', profileId: profile.id, message: `内核进程错误：${err.message}` });
+    });
+
+    child.on('exit', (code) => {
+      const lifetime = Date.now() - entry.startedAt;
+      log.info('环境已退出', { profile: profile.name, code, lifetimeMs: lifetime });
+      if (code !== 0 && lifetime < 8000) {
+        const tail = live.stderrTail.slice(-6).join(' | ');
+        emit({
+          type: 'error',
+          profileId: profile.id,
+          message: `环境启动后异常退出（退出码 ${code}）${tail ? '：' + tail : ''}`,
+        });
+      }
+      this.cleanup(profile.id, code);
+    });
+
+    // 记录启动时间与出口信息
+    const updated = this.deps.profiles.get(profile.id);
+    if (updated) {
+      this.deps.profiles.save({
+        ...updated,
+        lastLaunchedAt: entry.startedAt,
+        lastExit: exit
+          ? { ip: exit.ip, country: exit.country, timezone: exit.timezone || profile.timezone, at: entry.startedAt }
+          : updated.lastExit,
+      });
+    }
+
+    // 自动按出口匹配时区语言（仅在未锁定且开启 geoMatch 时）
+    if (exit && profile.geoMatch && updated) {
+      const loc = localeFromExit(exit);
+      if (loc) {
+        const next = { ...updated };
+        if (!next.locks?.timezone) next.timezone = loc.timezones[0];
+        if (!next.locks?.lang) next.lang = loc.lang;
+        if (!next.locks?.acceptLang) next.acceptLang = loc.acceptLang;
+        this.deps.profiles.save(next);
+        log.info('已按代理出口匹配时区与语言', { profile: profile.name, timezone: next.timezone, lang: next.lang });
+      }
+    }
+
+    emit({ type: 'status', profileId: profile.id, running: true, pid: entry.pid });
+    emit({ type: 'launched', profileId: profile.id, state: entry });
+    log.info('环境已启动', { profile: profile.name, pid: entry.pid, proxyPort, kernel: kernel.version, source: kernel.source });
+    return { ok: true, state: entry, warnings };
+  }
+
+  async stop(profileId: string): Promise<{ ok: boolean; error?: string }> {
+    const live = this.live.get(profileId);
+    if (!live) return { ok: false, error: '该环境没有在运行' };
+    const pid = live.entry.pid;
+    if (!pid) {
+      this.cleanup(profileId, null);
+      return { ok: true };
+    }
+    // 先温和关闭（taskkill 不带 /F 会向窗口发 WM_CLOSE，便于保存会话），再强制结束进程树
+    await runTaskkill(pid, false);
+    const gone = await waitFor(async () => !this.live.has(profileId), 4000);
+    if (!gone) await runTaskkill(pid, true);
+    return { ok: true };
+  }
+
+  async stopAll(): Promise<void> {
+    const ids = [...this.live.keys()];
+    await Promise.all(ids.map((id) => this.stop(id)));
+  }
+
+  private cleanup(profileId: string, code: number | null): void {
+    const live = this.live.get(profileId);
+    if (!live) return;
+    live.forwarder?.close();
+    this.live.delete(profileId);
+    this.deps.emit({ type: 'status', profileId, running: false });
+    this.deps.emit({ type: 'stopped', profileId, code });
+  }
+}
+
+async function runTaskkill(pid: number, force: boolean): Promise<void> {
+  const args = force ? ['/PID', String(pid), '/T', '/F'] : ['/PID', String(pid), '/T'];
+  try {
+    await new Promise<void>((resolve) => {
+      execFile('taskkill', args, { windowsHide: true }, () => resolve());
+    });
+  } catch {
+    /* 进程可能已退出 */
+  }
+}
+
+async function waitFor(predicate: () => Promise<boolean> | boolean, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await predicate()) return true;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return false;
+}
