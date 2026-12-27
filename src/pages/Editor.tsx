@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorText } from '../api';
 import type { Issue, KernelCatalogResult, MetaResult, PreviewResult, Profile, ProfileField, ProxyTestResult, SafeProxy } from '../types';
 import { Badge, Field, ProgressBar } from '../ui';
+import { DOH_PRESETS } from '../../electron/core/dns-templates';
 
 interface Props {
   id: string;
@@ -278,17 +279,70 @@ export function Editor({ id, meta, toast, onBack }: Props) {
                     ))}
                   </select>
                 </Field>
-                <Field label="WebRTC 策略" hint="默认禁止非代理 UDP，避免真实 IP 泄漏">
+                <Field
+                  label="WebRTC 策略"
+                  hint="仅走代理：禁止非代理 UDP；禁用：启动时注入脚本，使 RTCPeerConnection 调用即失败"
+                >
                   <select
                     className="select"
                     value={profile.webrtcMode}
                     onChange={(e) => patch('webrtcMode', e.target.value, true)}
                   >
                     <option value="proxy-only">仅走代理（--disable-non-proxied-udp）</option>
+                    <option value="disabled">禁用 WebRTC（屏蔽 RTCPeerConnection）</option>
                     <option value="default">内核默认</option>
                   </select>
                 </Field>
               </div>
+
+              <div className="grid-2" style={{ marginTop: 14 }}>
+                <Field
+                  label="DNS 解析"
+                  hint="自定义 DNS 通过安全 DNS（DNS-over-HTTPS）实现：写入该环境用户数据目录的 Local State，不修改系统 DNS 或 hosts"
+                >
+                  <select
+                    className="select"
+                    value={profile.dnsMode ?? 'system'}
+                    onChange={(e) => patch('dnsMode', e.target.value, true)}
+                  >
+                    <option value="system">系统 / 内核默认</option>
+                    <option value="doh">自定义 DNS（DoH）</option>
+                  </select>
+                </Field>
+                {(profile.dnsMode ?? 'system') === 'doh' ? (
+                  <Field label="DoH 模板地址" hint="必须是 https:// 开头的 DNS-over-HTTPS 地址；可从下拉预设中选择或自行填写">
+                    <input
+                      className="input mono"
+                      list="doh-preset-list"
+                      placeholder="https://dns.alidns.com/dns-query"
+                      value={profile.dnsTemplate ?? ''}
+                      onChange={(e) => patch('dnsTemplate', e.target.value)}
+                    />
+                    <datalist id="doh-preset-list">
+                      {DOH_PRESETS.map((preset) => (
+                        <option key={preset.id} value={preset.template}>
+                          {preset.label}
+                        </option>
+                      ))}
+                    </datalist>
+                  </Field>
+                ) : null}
+              </div>
+              {(profile.dnsMode ?? 'system') === 'doh' ? (
+                <div className="row-inline" style={{ marginTop: 8, gap: 6, flexWrap: 'wrap' }}>
+                  {DOH_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className="btn sm ghost"
+                      title={preset.template}
+                      onClick={() => patch('dnsTemplate', preset.template, true)}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
 
               <div className="row-inline" style={{ marginTop: 14, gap: 10 }}>
                 <label className="switch">

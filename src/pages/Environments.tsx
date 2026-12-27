@@ -99,6 +99,15 @@ export function Environments({ toast, onEdit, onOpenSettings }: Props) {
     });
   }
 
+  async function restart(p: Profile) {
+    await act(p.id, async () => {
+      const res = await api.profiles.restart(p.id);
+      if (!res.ok) toast('err', res.error ?? '重启失败');
+      else toast('ok', `「${p.name}」已重启`);
+      await reload();
+    });
+  }
+
   async function remove() {
     if (!confirmDel) return;
     const target = confirmDel;
@@ -288,9 +297,19 @@ export function Environments({ toast, onEdit, onOpenSettings }: Props) {
                     <td>
                       <div className="row-actions">
                         {running ? (
-                          <button className="btn sm danger" disabled={busy[p.id]} onClick={() => void stop(p)}>
-                            关闭
-                          </button>
+                          <>
+                            <button className="btn sm danger" disabled={busy[p.id]} onClick={() => void stop(p)}>
+                              关闭
+                            </button>
+                            <button
+                              className="btn sm"
+                              title="关闭后重新启动该环境窗口（保留 Cookie 与数据，重新应用 DNS / WebRTC / 代理设置）"
+                              disabled={busy[p.id] || missingKernel}
+                              onClick={() => void restart(p)}
+                            >
+                              重启
+                            </button>
+                          </>
                         ) : (
                           <button className="btn sm primary" disabled={busy[p.id] || missingKernel} onClick={() => void start(p)}>
                             {busy[p.id] ? '启动中…' : '启动'}

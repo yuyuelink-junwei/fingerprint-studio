@@ -352,6 +352,10 @@ export function registerIpc(ctx: AppContext): void {
     return ctx.launcher.stop(id);
   });
 
+  ipcMain.handle('profiles:restart', async (_e, id: string) => {
+    return ctx.launcher.restart(id);
+  });
+
   ipcMain.handle('profiles:stop-all', async () => {
     await ctx.launcher.stopAll();
     return true;

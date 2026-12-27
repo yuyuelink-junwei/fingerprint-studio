@@ -3,6 +3,24 @@
 All notable changes to this project are documented here.
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.1.0] - 2026-12-27
+
+### Fixed
+
+- **打开网页报 `Error code: Crashpad_NotConnectedToHandler`（如 ping0.cc 的 Cloudflare 验证、WhatsApp / Facebook 登录）**：
+  根因是内置内核 150.0.7871.186 在开启 Canvas 伪装时，页面读取 Canvas 像素（`getImageData` / `toDataURL`）会导致渲染进程崩溃；
+  该内核未启用 Crashpad，崩溃页因此显示此错误码（上游 fingerprint-chromium issue #104 / #111，已在 158 修复）。
+  内置内核升级为 **158.0.8127.107**（SHA-256 已锁定），并将旧设置中残留的 150 自动迁移到 158；150 在版本清单中标记为「已弃用」。
+- 默认内核从 150.0.7871.186 改为 158.0.8127.107。
+
+### Added
+
+- **环境重启**：环境列表的运行中环境新增「重启」按钮（IPC `profiles:restart`），关闭旧进程 → 等待退出 → 重新拉起，保留 Cookie / 数据并重新应用 DNS、WebRTC、代理设置；对未运行的环境点击「重启」等同于启动。
+- **自定义 DNS（DoH）**：环境编辑 → 网络 → DNS 解析可选「系统 / 内核默认」或「自定义 DNS（DoH）」，支持阿里、腾讯 DNSPod、360、Google、Cloudflare、OpenDNS、AdGuard 预设或自行填写 `https://` 模板地址。
+  启动器在拉起内核前把 `dns_over_https`（`mode=secure`）写入该环境用户数据目录的 `Local State`，内核以安全 DNS 解析域名；切回系统默认时写回 `mode=off`，不修改系统 DNS 或 hosts。
+- **WebRTC 禁用选项**：环境编辑 → 网络 → WebRTC 策略新增「禁用 WebRTC」。启动器以 `--remote-debugging-pipe`（stdio 管道，不开放本地端口）连接内核，在页面脚本执行前注入脚本，使 `RTCPeerConnection` / `webkitRTCPeerConnection` 调用即抛 `NotSupportedError`，并拦截 `navigator.mediaDevices.getUserMedia`；`typeof RTCPeerConnection` 仍为 `function`。
+- 自测扩充到 25 项；新增 `scripts/e2e-features.mjs` 端到端验证重启、WebRTC 禁用与 DoH 落盘。
+
 ## [1.0.0] - 2026-12-27
 
 首个公开发布版本。

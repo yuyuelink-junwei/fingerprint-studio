@@ -5,7 +5,16 @@
 export type OsPlatform = 'windows' | 'linux' | 'macos';
 export type Brand = 'Chrome' | 'Edge' | 'Opera' | 'Vivaldi' | 'Chromium';
 export type ProxyProtocol = 'http' | 'https' | 'socks5';
-export type WebRtcMode = 'proxy-only' | 'default';
+/**
+ * WebRTC 策略：
+ *  - proxy-only：加 `--disable-non-proxied-udp`，只允许经代理的 UDP/TCP（默认）
+ *  - default：内核默认
+ *  - disabled：禁用 WebRTC。启动时经本地 CDP 调试通道在页面脚本执行前注入脚本，
+ *    把 RTCPeerConnection / webkitRTCPeerConnection 换成调用即抛 NotSupportedError 的桩
+ */
+export type WebRtcMode = 'proxy-only' | 'default' | 'disabled';
+/** 自定义 DNS：system = 内核/系统默认；doh = 安全 DNS（DNS-over-HTTPS，写入该环境用户数据目录的 Local State） */
+export type DnsMode = 'system' | 'doh';
 
 /** `--disable-spoofing` 对应的五个可关闭项（Chrome 144+） */
 export interface SpoofingSwitches {
@@ -71,6 +80,9 @@ export interface Profile {
   proxyId: string | null;
   webrtcMode: WebRtcMode;
   geoMatch: boolean;
+  dnsMode?: DnsMode;
+  /** DoH 模板地址，例如 https://dns.alidns.com/dns-query */
+  dnsTemplate?: string;
 
   // 伪装开关
   spoofing: SpoofingSwitches;
@@ -125,6 +137,8 @@ export interface KernelRelease {
   supportsGpuVendorArgs: boolean;
   /** 该版本是否支持 `--disable-spoofing` */
   supportsDisableSpoofing: boolean;
+  /** 已知缺陷说明（有值时界面会提示不推荐使用） */
+  deprecated?: string;
   notes?: string;
 }
 

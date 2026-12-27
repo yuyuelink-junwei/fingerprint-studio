@@ -56,6 +56,7 @@ interface FpBridge {
     openDataDir(id: string): Promise<string>;
     start(id: string): Promise<{ ok: boolean; error?: string; warnings?: string[] }>;
     stop(id: string): Promise<{ ok: boolean; error?: string }>;
+    restart(id: string): Promise<{ ok: boolean; error?: string; warnings?: string[] }>;
     stopAll(): Promise<boolean>;
   };
   proxies: {
@@ -145,6 +146,7 @@ export const api = {
     openDataDir: (id: string) => bridge().profiles.openDataDir(id),
     start: (id: string) => bridge().profiles.start(id),
     stop: (id: string) => bridge().profiles.stop(id),
+    restart: (id: string) => bridge().profiles.restart(id),
     stopAll: () => bridge().profiles.stopAll(),
   },
   proxies: {

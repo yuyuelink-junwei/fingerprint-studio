@@ -44,6 +44,7 @@ const api = {
     openDataDir: (id: string) => ipcRenderer.invoke('profiles:open-data-dir', id),
     start: (id: string) => ipcRenderer.invoke('profiles:start', id),
     stop: (id: string) => ipcRenderer.invoke('profiles:stop', id),
+    restart: (id: string) => ipcRenderer.invoke('profiles:restart', id),
     stopAll: () => ipcRenderer.invoke('profiles:stop-all'),
   },
   proxies: {

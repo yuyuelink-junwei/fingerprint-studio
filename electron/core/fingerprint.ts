@@ -2,6 +2,7 @@ import type { Brand, KernelRelease, OsPlatform, Profile, ProfileField, SpoofingS
 import { LOCKABLE_FIELDS, SPOOFING_KEYS } from './types';
 import { brandVersionFor, brandVersionMajor, localeForLang, localeForTimezone, osTemplate, OS_TEMPLATES, weightedPick, createRng, type LocaleTemplate } from './templates';
 import { clampInt, pick, randomSeed, stepInt, uuid } from './util';
+import { isValidDohTemplate } from './dns-templates';
 
 export type IssueLevel = 'error' | 'warn';
 
@@ -64,6 +65,8 @@ export function emptyProfile(name: string): Profile {
     proxyId: null,
     webrtcMode: 'proxy-only',
     geoMatch: false,
+    dnsMode: 'system',
+    dnsTemplate: '',
     spoofing: { ...DEFAULT_SPOOFING },
     locks: {},
     windowSize: { width: 1600, height: 837 },
@@ -339,6 +342,16 @@ export function validateProfile(p: Profile, kernel: KernelRelease): Issue[] {
   if (p.webrtcMode === 'proxy-only' && !p.proxyId) {
     push('warn', 'webrtcMode', '未配置代理时 --disable-non-proxied-udp 没有实际意义');
   }
+  if (p.dnsMode === 'doh') {
+    if (!isValidDohTemplate(p.dnsTemplate)) {
+      push('error', 'dnsTemplate', '自定义 DNS 需要填写 https:// 开头的 DoH（DNS-over-HTTPS）地址，例如 https://dns.alidns.com/dns-query');
+    } else if (p.proxyId) {
+      push('warn', 'dnsTemplate', '已绑定代理时域名解析通常由代理端完成，自定义 DoH 只对未经代理的解析生效');
+    }
+  }
+  if (kernel.deprecated) {
+    push('warn', 'kernel', kernel.deprecated);
+  }
   if (!p.proxyId) {
     push('warn', 'proxyId', '未绑定代理，环境将使用本机真实出口 IP');
   }
@@ -373,6 +386,12 @@ export function buildArgPreview(p: Profile, kernel: KernelRelease, proxyPort: nu
     if (p.webrtcMode === 'proxy-only') {
       out.push({ flag: '--disable-non-proxied-udp', value: '（布尔）', note: '禁止非代理 UDP，防止 WebRTC 泄漏真实 IP' });
     }
+  }
+  if (p.webrtcMode === 'disabled') {
+    out.push({ flag: 'WebRTC 禁用', value: 'CDP 注入', note: '启动时经本地 DevTools 管道在页面脚本前注入：RTCPeerConnection 调用即抛 NotSupportedError' });
+  }
+  if (p.dnsMode === 'doh' && p.dnsTemplate?.trim()) {
+    out.push({ flag: '安全 DNS (DoH)', value: p.dnsTemplate.trim(), note: '写入该环境 Local State 的 dns_over_https（mode=secure），由内核内置解析器使用' });
   }
   const disabled = SPOOFING_KEYS.filter((k) => !p.spoofing[k]);
   if (disabled.length) {
@@ -409,6 +428,10 @@ export function buildChromiumArgs(
     args.push(`--proxy-server=http://127.0.0.1:${opts.proxyPort}`);
     if (p.webrtcMode === 'proxy-only') args.push('--disable-non-proxied-udp');
   }
+  if (p.webrtcMode === 'disabled') {
+    // 启动器通过 stdio 管道（fd 3/4）注入 WebRTC 禁用脚本，不开放本地调试端口
+    args.push('--remote-debugging-pipe');
+  }
 
   const disabled = SPOOFING_KEYS.filter((k) => !p.spoofing[k]);
   if (disabled.length) {
@@ -429,7 +452,9 @@ export function buildChromiumArgs(
     .filter(Boolean);
   for (const e of extra) args.push(e.startsWith('-') ? e : `--${e}`);
 
-  args.push(p.startUrl?.trim() || 'about:blank');
+  // WebRTC 禁用模式先以 about:blank 启动，启动器注入脚本后再导航到真正的启动 URL，
+  // 避免首屏页面的脚本先于注入执行（普通模式直接使用启动 URL）。
+  args.push(p.webrtcMode === 'disabled' ? 'about:blank' : p.startUrl?.trim() || 'about:blank');
   return args;
 }
 

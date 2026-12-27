@@ -70,13 +70,13 @@ pnpm build        # 仅构建（不打包安装包）
 安装包需要内置内核。从指纹浏览器上游官方 Release 下载预编译的 Windows x64 内核并放入 `build/kernel/<版本>/`：
 
 ```powershell
-node scripts/download-kernel.mjs 150.0.7871.186
+node scripts/download-kernel.mjs 158.0.8127.107
 ```
 
-- 下载地址在 `electron/core/kernel.ts` 的版本清单中维护；150.0.7871.186 的 SHA-256 已锁定为
-  `4d549c326e51ebbabf562fd365eb5380d9d4a81200da2c60f075c688d9a77e03`，校验不通过会中止。
-- 解压后目录形如 `build/kernel/150.0.7871.186/chrome.exe`（共 76 个文件，约 433 MB）。
-- 需要其他版本时把版本号换成清单里的版本（150 / 158 / 148 / 144 / 142）；未锁定哈希的版本采用首次信任并记录（allow-TOFU）。
+- 下载地址在 `electron/core/kernel.ts` 的版本清单中维护；158.0.8127.107 的 SHA-256 已锁定为
+  `c075b5a28cb07cf1729bd3d85768c8839b839b4202d70e50a030ac41b367056f`，校验不通过会中止。
+- 解压后目录形如 `build/kernel/158.0.8127.107/chrome.exe`（共 75 个文件，约 468 MB）。
+- 需要其他版本时把版本号换成清单里的版本（158 / 150 / 148 / 144 / 142；150 因 Canvas 回读崩溃已弃用，仅留作回退）；未锁定哈希的版本采用首次信任并记录（allow-TOFU）。
 - 不内置内核也可以只打 `win-unpacked` 并让用户首次在设置页点「下载安装」，但文档要求的「一键安装即用」需要先完成本步。
 
 ## 6. 自测
@@ -85,6 +85,7 @@ node scripts/download-kernel.mjs 150.0.7871.186
 node scripts/selftest.mjs          # 18 项核心逻辑自测（不需要 GUI，不需要内核文件）
 node scripts/e2e-launch.mjs        # 端到端：真实拉起内核（headless、不弹窗），需先完成第 5 节
 node scripts/e2e-multi.mjs 6       # 并发启动 6 个环境，验证目录隔离与全部关闭
+node scripts/e2e-features.mjs      # 重启 / WebRTC 禁用 / 自定义 DNS（DoH）端到端验证
 ```
 
 可选的应用冒烟（检查渲染层、preload 桥接、IPC、SQLite、内核路径解析、字体加载）：
@@ -117,8 +118,8 @@ electron-builder --win nsis
 
 | 文件 | 说明 |
 | --- | --- |
-| `FingerprintStudio-Setup-1.0.0-x64.exe` | NSIS 单文件安装包（内置内核，约 264 MB） |
-| `FingerprintStudio-Setup-1.0.0-x64.exe.blockmap` | 增量更新块映射（electron-builder 自动生成） |
+| `FingerprintStudio-Setup-1.1.0-x64.exe` | NSIS 单文件安装包（内置内核 158，约 280 MB） |
+| `FingerprintStudio-Setup-1.1.0-x64.exe.blockmap` | 增量更新块映射（electron-builder 自动生成） |
 | `win-unpacked\FingerprintStudio.exe` | 免安装目录版（约 790 MB） |
 
 只打目录版：`pnpm build:dir`。
@@ -153,13 +154,13 @@ electron-builder --win nsis
 ## 8. 发布到 GitHub Releases
 
 ```powershell
-git tag v1.0.0
+git tag v1.1.0
 git push origin main --tags
-gh release create v1.0.0 release/FingerprintStudio-Setup-1.0.0-x64.exe `
-  --title "v1.0.0" --notes-file docs/release-notes-v1.0.0.md
+gh release create v1.1.0 release/FingerprintStudio-Setup-1.1.0-x64.exe `
+  --title "Fingerprint Studio v1.1.0" --notes-file docs/release-notes-v1.1.0.md
 ```
 
-建议同时上传校验文件 `FingerprintStudio-Setup-1.0.0-x64.exe.sha256` 与免安装 zip（`portable`）。
+建议同时上传校验文件 `FingerprintStudio-Setup-1.1.0-x64.exe.sha256` 与免安装 zip（`portable`）；GitHub Release 单资产上限 2 GB，安装包约 280 MB 可直接上传。
 GitHub Release 单个资产上限 2 GB，本安装包约 264 MB 可直接上传。
 
 ## 9. 常见问题（Troubleshooting）
@@ -173,7 +174,7 @@ GitHub Release 单个资产上限 2 GB，本安装包约 264 MB 可直接上传�
 | `pnpm list --prod ... produced no output` / `pnpm: not recognized`（electron-builder 报错） | electron-builder 通过 PATH 调用 pnpm | 确保 `pnpm` 在 PATH 上，或建一个 `pnpm.cmd` 包装指向 pnpm 的 `bin/pnpm.mjs` 并把其目录加入 PATH |
 | `electron.exe` 不存在 | pnpm 跳过了 postinstall | `cd node_modules/electron && node install.js` |
 | 在映射网络驱动器（SMB 共享）上无法构建 | 共享卷禁止执行二进制（esbuild/electron-builder 需执行 exe） | 在本地磁盘构建，产物再复制到共享目录 |
-| 下载内核很慢或中断 | GitHub Release 下载速度 | 重试 `node scripts/download-kernel.mjs 150.0.7871.186`；脚本支持断点/重下 |
+| 下载内核很慢或中断 | GitHub Release 下载速度 | 重试 `node scripts/download-kernel.mjs 158.0.8127.107`；脚本支持断点/重下 |
 | 安装包体积过大（约 264 MB） | 内置了 433 MB 的内核 | 正常；如需减小可改打便携版并让用户首次在线下载内核 |
 
 ## 10. 发布前检查清单
@@ -184,4 +185,5 @@ GitHub Release 单个资产上限 2 GB，本安装包约 264 MB 可直接上传�
 - [ ] `pnpm build:installer` 成功，`release/` 下生成新安装包
 - [ ] 运行 `FP_SMOKE=1 release\win-unpacked\FingerprintStudio.exe` 通过（退出码 0）
 - [ ] 更新 `CHANGELOG.md` 与 `docs/release-notes-vX.Y.Z.md`
-- [ ] 计算并发布 `*.sha256`（`Get-FileHash release\FingerprintStudio-Setup-1.0.0-x64.exe -Algorithm SHA256`）
+- [ ] 确认默认内核不是已弃用的 150.0.7871.186（该版本 Canvas 回读会崩溃，表现为 Crashpad_NotConnectedToHandler）
+- [ ] 计算并发布 `*.sha256`（`Get-FileHash release\FingerprintStudio-Setup-1.1.0-x64.exe -Algorithm SHA256`）

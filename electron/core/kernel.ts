@@ -18,6 +18,17 @@ const execFileAsync = promisify(execFile);
  */
 export const KERNEL_CATALOG: KernelRelease[] = [
   {
+    version: '158.0.8127.107',
+    major: 158,
+    url: 'https://github.com/adryfish/fingerprint-chromium/releases/download/158.0.8127.107/ungoogled-chromium_158.0.8127.107-1.1_windows_x64.zip',
+    fileName: 'ungoogled-chromium_158.0.8127.107-1.1_windows_x64.zip',
+    sizeBytes: 219185550,
+    sha256: 'c075b5a28cb07cf1729bd3d85768c8839b839b4202d70e50a030ac41b367056f',
+    supportsGpuVendorArgs: false,
+    supportsDisableSpoofing: true,
+    notes: '默认推荐版本。修复了 150 的 Canvas / WebGL 像素回读崩溃（Crashpad_NotConnectedToHandler）。',
+  },
+  {
     version: '150.0.7871.186',
     major: 150,
     url: 'https://github.com/adryfish/fingerprint-chromium/releases/download/150.0.7871.186/ungoogled-chromium_150.0.7871.186-1.1_windows_x64.zip',
@@ -26,16 +37,9 @@ export const KERNEL_CATALOG: KernelRelease[] = [
     sha256: '4d549c326e51ebbabf562fd365eb5380d9d4a81200da2c60f075c688d9a77e03',
     supportsGpuVendorArgs: false,
     supportsDisableSpoofing: true,
-    notes: '默认推荐版本。144 起移除 GPU 厂商参数，改用 --disable-spoofing。',
-  },
-  {
-    version: '158.0.8127.107',
-    major: 158,
-    url: 'https://github.com/adryfish/fingerprint-chromium/releases/download/158.0.8127.107/ungoogled-chromium_158.0.8127.107-1.1_windows_x64.zip',
-    fileName: 'ungoogled-chromium_158.0.8127.107-1.1_windows_x64.zip',
-    supportsGpuVendorArgs: false,
-    supportsDisableSpoofing: true,
-    notes: '最新版，更新更及时；源码尚未公开（随 Chrome 159 发布）。',
+    deprecated:
+      '该版本开启 Canvas 伪装时，页面读取 Canvas 像素（getImageData / toDataURL）会导致渲染进程崩溃，表现为 Error code: Crashpad_NotConnectedToHandler（上游 issue #104 / #111），请改用 158.0.8127.107。',
+    notes: '已弃用：Canvas 回读崩溃。144 起移除 GPU 厂商参数，改用 --disable-spoofing。',
   },
   {
     version: '148.0.7778.215',

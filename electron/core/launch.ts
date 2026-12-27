@@ -12,6 +12,8 @@ import { resolveKernel } from './kernel';
 import { LocalProxyForwarder } from './proxy';
 import type { AppSettings } from './types';
 import { profileDataDir } from './paths';
+import { applyDnsToUserData } from './dns';
+import { startWebRtcGuard, type WebRtcGuardHandle } from './webrtc-guard';
 
 export interface RuntimeEntry {
   profileId: string;
@@ -40,6 +42,9 @@ interface Live {
   entry: RuntimeEntry;
   child: ChildProcess;
   forwarder?: LocalProxyForwarder;
+  guard?: WebRtcGuardHandle;
+  /** 启动流程主动终止（如 WebRTC 注入失败）时不再额外弹“异常退出” */
+  suppressExitError?: boolean;
   stderrTail: string[];
 }
 
@@ -126,6 +131,13 @@ export class Launcher {
     // ---- 组装参数并启动 ----
     const userDataDir = profileDataDir(this.deps.paths, profile.id);
     mkdirSync(userDataDir, { recursive: true });
+    // 自定义 DNS（DoH）：在拉起内核前写入该环境用户数据目录的 Local State
+    try {
+      applyDnsToUserData(userDataDir, profile.dnsMode, profile.dnsTemplate);
+    } catch (err) {
+      forwarder?.close();
+      return { ok: false, error: `写入自定义 DNS 配置失败：${(err as Error).message}` };
+    }
     const args = buildChromiumArgs(profile, kernel.release ?? {
       version: kernel.version,
       major: parseInt(kernel.version.split('.')[0], 10) || 0,
@@ -137,11 +149,13 @@ export class Launcher {
 
     const warnings: string[] = [];
 
+    // WebRTC 禁用需要 stdio 管道（fd 3/4）承载 CDP 通信；其余模式保持精简的 stdout/stderr 管道
+    const webrtcDisabled = profile.webrtcMode === 'disabled';
     let child: ChildProcess;
     try {
       child = spawn(kernel.exePath, args, {
         cwd: dirname(kernel.exePath),
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: webrtcDisabled ? ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] : ['ignore', 'pipe', 'pipe'],
         windowsHide: false,
         detached: false,
       });
@@ -162,6 +176,31 @@ export class Launcher {
 
     const live: Live = { entry, child, forwarder, stderrTail: [] };
     this.live.set(profile.id, live);
+
+    if (webrtcDisabled) {
+      live.guard = startWebRtcGuard(child, {
+        onWarn: (msg) => log.warn('WebRTC 禁用：' + msg, { profile: profile.name }),
+      });
+      const ready = await waitFor(() => Boolean(live.guard?.ready && live.guard?.primaryPageSession()), 6000);
+      if (!ready) {
+        log.error('WebRTC 禁用注入初始化失败，已阻止启动', { profile: profile.name });
+        live.suppressExitError = true;
+        await runTaskkill(entry.pid, true);
+        this.cleanup(profile.id, null);
+        return { ok: false, error: 'WebRTC 禁用初始化失败：内核未响应调试管道，请确认内核版本不低于 144' };
+      }
+      // 首屏以 about:blank 启动，脚本注入完成后再导航到用户配置的启动 URL
+      const realStart = (profile.startUrl || '').trim();
+      if (realStart && realStart !== 'about:blank') {
+        const url = /^[a-z][a-z0-9+.-]*:/i.test(realStart) ? realStart : `https://${realStart}`;
+        const pageSession = live.guard.primaryPageSession();
+        if (pageSession) {
+          live.guard.send('Page.navigate', { url }, pageSession).catch((err) => {
+            log.warn('WebRTC 禁用：导航到启动 URL 失败', { profile: profile.name, url, error: (err as Error).message });
+          });
+        }
+      }
+    }
 
     child.stdout?.on('data', (d: Buffer) => {
       for (const line of d.toString('utf8').split(/\r?\n/).filter(Boolean)) log.debug('[chromium] ' + line);
@@ -184,7 +223,7 @@ export class Launcher {
     child.on('exit', (code) => {
       const lifetime = Date.now() - entry.startedAt;
       log.info('环境已退出', { profile: profile.name, code, lifetimeMs: lifetime });
-      if (code !== 0 && lifetime < 8000) {
+      if (code !== 0 && lifetime < 8000 && !live.suppressExitError) {
         const tail = live.stderrTail.slice(-6).join(' | ');
         emit({
           type: 'error',
@@ -246,10 +285,26 @@ export class Launcher {
     await Promise.all(ids.map((id) => this.stop(id)));
   }
 
+  /**
+   * 重启环境：运行中则先关闭（温和关闭 → 超时强杀 → 等进程清理完）再重新拉起；
+   * 未运行则直接启动。
+   */
+  async restart(profileId: string): Promise<LaunchOutcome> {
+    if (this.live.has(profileId)) {
+      const closed = await this.stop(profileId);
+      if (!closed.ok) return { ok: false, error: closed.error ?? '关闭失败，无法重启' };
+      const gone = await waitFor(() => !this.live.has(profileId), 6000);
+      if (!gone) return { ok: false, error: '旧进程尚未完全退出，请稍后重试' };
+      this.deps.log.info('环境重启：旧进程已退出，准备重新启动', { profileId });
+    }
+    return this.start(profileId);
+  }
+
   private cleanup(profileId: string, code: number | null): void {
     const live = this.live.get(profileId);
     if (!live) return;
     live.forwarder?.close();
+    live.guard?.close();
     this.live.delete(profileId);
     this.deps.emit({ type: 'status', profileId, running: false });
     this.deps.emit({ type: 'stopped', profileId, code });

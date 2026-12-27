@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, connect } from 'node:net';
 import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
@@ -446,6 +447,82 @@ await checkAsync('SOCKS5 上游：账号密码认证后隧道可用', async () =
   target.close();
   socks.close();
   assert(result === 'ok', `SOCKS5 隧道结果异常：${result}`);
+});
+
+console.log('\n[8] 内核默认版本 / WebRTC 禁用 / 自定义 DNS');
+check('默认内核为 158.0.8127.107，且 150 已标记弃用', () => {
+  assert(core.defaultRelease().version === '158.0.8127.107', 'defaultRelease 应为 158');
+  assert(core.KERNEL_CATALOG[0].version === '158.0.8127.107', '清单首项应为 158');
+  const r150 = core.findRelease('150.0.7871.186');
+  assert(Boolean(r150?.deprecated), '150 应带 deprecated 说明');
+  assert(core.findRelease('158.0.8127.107').sha256 === 'c075b5a28cb07cf1729bd3d85768c8839b839b4202d70e50a030ac41b367056f', '158 的 SHA-256 应为实测锁定值');
+  assert(core.defaultSettings('X').kernelVersion === '158.0.8127.107', '默认设置的内核版本应为 158');
+});
+check('旧设置里残留 150 时会自动迁移到 158', () => {
+  const store = { get: () => ({ id: 'app', kernelVersion: '150.0.7871.186', customKernelPath: '', dataDir: 'D' }), put: () => undefined };
+  const s = core.loadSettings(store, 'D');
+  assert(s.kernelVersion === '158.0.8127.107', '应迁移为 158，实际 ' + s.kernelVersion);
+  const custom = { get: () => ({ id: 'app', kernelVersion: '150.0.7871.186', customKernelPath: 'C:\\my\\chrome.exe', dataDir: 'D' }), put: () => undefined };
+  assert(core.loadSettings(custom, 'D').kernelVersion === '150.0.7871.186', '指定了自定义内核时不应改写版本');
+});
+check('新建环境默认：DNS 系统默认、WebRTC 仅走代理', () => {
+  const { profile } = fp.createProfile({ name: 'd', kernel: core.defaultRelease(), geoMatch: false });
+  assert(profile.dnsMode === 'system' && profile.dnsTemplate === '', 'dns 默认值不对');
+  assert(profile.webrtcMode === 'proxy-only', 'webrtc 默认值不对');
+});
+check('WebRTC=disabled：加 --remote-debugging-pipe 并以 about:blank 起步', () => {
+  const { profile } = fp.createProfile({ name: 'w', kernel: core.defaultRelease(), geoMatch: false });
+  profile.webrtcMode = 'disabled';
+  profile.proxyId = null;
+  profile.startUrl = 'https://ping0.cc/';
+  const args = fp.buildChromiumArgs(profile, core.defaultRelease(), { userDataDir: 'C:\\ud' });
+  assert(args.includes('--remote-debugging-pipe'), '应包含 --remote-debugging-pipe');
+  assert(args[args.length - 1] === 'about:blank', '最后一个参数应为 about:blank，实际 ' + args[args.length - 1]);
+  assert(!args.includes('https://ping0.cc/'), '不应把启动 URL 直接作为命令行参数');
+  profile.webrtcMode = 'proxy-only';
+  const normal = fp.buildChromiumArgs(profile, core.defaultRelease(), { userDataDir: 'C:\\ud' });
+  assert(!normal.some((a) => a.startsWith('--remote-debugging')), '普通模式不应打开调试通道');
+  assert(normal[normal.length - 1] === 'https://ping0.cc/', '普通模式应直接带启动 URL');
+});
+check('DoH 模板校验', () => {
+  assert(core.isValidDohTemplate('https://dns.alidns.com/dns-query') === true, '合法 https 模板应通过');
+  assert(core.isValidDohTemplate('http://dns.alidns.com/dns-query') === false, 'http 应被拒绝');
+  assert(core.isValidDohTemplate('dns.alidns.com/dns-query') === false, '缺协议应被拒绝');
+  assert(core.isValidDohTemplate('') === false && core.isValidDohTemplate('https://a b/') === false, '空或含空白应被拒绝');
+  assert(core.DOH_PRESETS.length >= 5 && core.DOH_PRESETS.every((p) => core.isValidDohTemplate(p.template)), '预设模板必须全部合法');
+});
+check('自定义 DNS 写入 / 清除用户数据目录 Local State', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fp-dns-test-'));
+  try {
+    core.applyDnsToUserData(dir, 'doh', 'https://dns.alidns.com/dns-query');
+    let state = JSON.parse(readFileSync(join(dir, 'Local State'), 'utf8'));
+    assert(state.dns_over_https.mode === 'secure' && state.dns_over_https.templates === 'https://dns.alidns.com/dns-query', '本地状态未写入 secure 模板');
+    // 已有其它字段时不能破坏
+    state.someOtherKey = { keep: true };
+    core.applyDnsToUserData(dir, 'doh', 'https://doh.pub/dns-query');
+    state = JSON.parse(readFileSync(join(dir, 'Local State'), 'utf8'));
+    assert(state.dns_over_https.templates === 'https://doh.pub/dns-query', '切换模板失败');
+    core.applyDnsToUserData(dir, 'system', '');
+    state = JSON.parse(readFileSync(join(dir, 'Local State'), 'utf8'));
+    assert(state.dns_over_https.mode === 'off' && !('templates' in state.dns_over_https), '切回系统默认时应关闭 DoH');
+    core.applyDnsToUserData(dir, 'doh', 'not-a-url');
+    state = JSON.parse(readFileSync(join(dir, 'Local State'), 'utf8'));
+    assert(state.dns_over_https.mode === 'off', '非法模板不应写入 secure');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+check('矛盾检测：DoH 模板非法为 error，旧内核给出弃用提示', () => {
+  const { profile } = fp.createProfile({ name: 'v', kernel: core.defaultRelease(), geoMatch: false });
+  profile.dnsMode = 'doh';
+  profile.dnsTemplate = 'ftp://bad';
+  let issues = fp.validateProfile(profile, core.defaultRelease());
+  assert(issues.some((i) => i.field === 'dnsTemplate' && i.level === 'error'), '非法模板应报 error');
+  profile.dnsTemplate = 'https://dns.google/dns-query';
+  issues = fp.validateProfile(profile, core.defaultRelease());
+  assert(!issues.some((i) => i.field === 'dnsTemplate' && i.level === 'error'), '合法模板不应报 error');
+  const old = fp.validateProfile(profile, core.findRelease('150.0.7871.186'));
+  assert(old.some((i) => i.field === 'kernel' && i.message.includes('Crashpad_NotConnectedToHandler')), '旧内核应提示崩溃缺陷');
 });
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

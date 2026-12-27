@@ -27,6 +27,15 @@ entirely through command-line flags.
   `--fingerprint-brand-version`, `--fingerprint-hardware-concurrency`, `--lang`, `--accept-lang`, `--timezone`,
   `--proxy-server`, `--disable-non-proxied-udp`, `--window-size`, and `--disable-spoofing=font,audio,canvas,clientrects,gpu`
   on kernel 144+ (kernel ≤142 automatically falls back to `--disable-gpu-fingerprint`).
+- **WebRTC policy**: proxy-only (`--disable-non-proxied-udp`) / kernel default / **disable WebRTC**. The disabled mode attaches
+  over `--remote-debugging-pipe` (stdio pipes, no local port) and injects into every page before its scripts run:
+  `RTCPeerConnection` still exists as a function but throws `NotSupportedError` when called, and `getUserMedia` rejects —
+  pages cannot gather ICE candidates.
+- **Custom DNS (DoH)**: per-environment system default or DNS-over-HTTPS, with presets for Alibaba AliDNS, Tencent DNSPod,
+  360, Google, Cloudflare, OpenDNS, AdGuard, or any `https://` template. Written to the environment's `Local State`
+  (`dns_over_https.mode=secure`) before launch; system DNS and hosts are untouched.
+- **Restart**: restart a running environment with one click (close → wait for exit → start again), keeping cookies and
+  data while re-applying proxy, DNS and WebRTC settings.
 - **Local authenticated proxy forwarding**: the kernel's `--proxy-server` cannot carry credentials. For every running
   environment the launcher starts a local forwarding proxy on a random `127.0.0.1` port and injects HTTP Basic / SOCKS5
   upstream authentication. **If upstream authentication fails it returns 502 and blocks the launch — never a direct fallback.**
@@ -46,8 +55,9 @@ Get the latest installer from the [Releases](../../releases) page of this reposi
 
 | File | Description |
 | --- | --- |
-| `FingerprintStudio-Setup-1.0.0-x64.exe` | Single-file installer (launcher + bundled kernel, ~264 MB) |
-| `FingerprintStudio-Setup-1.0.0-x64.exe.sha256` | SHA-256 checksum of the installer |
+| `FingerprintStudio-Setup-1.1.0-x64.exe` | Single-file installer (launcher + bundled kernel 158.0.8127.107) |
+| `FingerprintStudio-Setup-1.1.0-x64.exe.sha256` | SHA-256 checksum of the installer |
+| `FingerprintStudio-1.1.0-x64-portable.zip` | Portable zip |
 
 Requirements: Windows 10 / 11 x64.
 
@@ -58,7 +68,7 @@ Requirements: Windows 10 / 11 x64.
 3. After installation a "指纹浏览器工作台" (Fingerprint Studio) shortcut appears on the desktop / Start menu. The kernel is
    bundled — no network download needed.
 
-> A portable build `FingerprintStudio-1.0.0-x64-portable.zip` is also offered in the same release (unzip and run
+> A portable build `FingerprintStudio-1.1.0-x64-portable.zip` is also offered in the same release (unzip and run
 > `FingerprintStudio.exe`).
 
 Upgrades keep your environments and browser data under `%APPDATA%\FingerprintStudio`. Uninstalling asks whether to also
@@ -71,7 +81,7 @@ delete user data.
 2. **Environments** → "+ New environment" creates a fully randomized fingerprint set. Click "Edit" to tweak basic info,
    bind a proxy, lock or reroll individual fingerprint fields.
 3. Click "Launch": the launcher first verifies the exit through its local forwarding proxy, then starts the kernel with
-   an independent `user-data-dir`.
+   an independent `user-data-dir`. While running, "Restart" closes and relaunches it.
 4. Inside the environment, verify with fingerprint test sites such as `browserleaks.com/ip`, `creepjs`, `pixelscan`,
    `browserscan`.
 
@@ -89,7 +99,9 @@ The full walkthrough is in [docs/使用说明.md](docs/使用说明.md) (Chinese
 | Language | `--lang`, `--accept-lang` | First accept-lang entry always equals `--lang` |
 | Timezone | `--timezone` | IANA name, paired with the language by region |
 | Proxy | `--proxy-server=http://127.0.0.1:<local port>` | Credentials injected by the launcher's forwarder |
-| WebRTC | `--disable-non-proxied-udp` | On by default to prevent real-IP leaks |
+| WebRTC (proxy only) | `--disable-non-proxied-udp` | Default mode, prevents real-IP leaks |
+| WebRTC (disabled) | no CLI switch; `--remote-debugging-pipe` + CDP injection | Replaces `RTCPeerConnection` with a throwing stub; first page starts as `about:blank` then navigates |
+| Custom DNS | `dns_over_https` in `user-data-dir\Local State` | `{mode:"secure", templates:"https://…/dns-query"}`; `mode:"off"` for system default |
 | Spoofing switches | `--disable-spoofing=font,audio,canvas,clientrects,gpu` | Kernel 144+; older kernels fall back |
 | Window | `--window-size=W,H` | Window size, **not** a screen-resolution spoof |
 
@@ -101,10 +113,11 @@ Prerequisites: Windows 10/11 x64, Node.js 24.x, pnpm 11.x, Git.
 pnpm install                       # install dependencies (electron, esbuild, ...)
 pnpm dev                           # dev mode (Vite HMR + Electron)
 pnpm typecheck                     # type check
-node scripts/selftest.mjs          # core logic self-test (18 checks)
+node scripts/selftest.mjs          # core logic self-test (25 checks)
 node scripts/e2e-launch.mjs        # real kernel launch, end-to-end (headless)
 node scripts/e2e-multi.mjs 6       # 6 concurrent environments isolation test
-node scripts/download-kernel.mjs 150.0.7871.186   # fetch + verify kernel into build/kernel
+node scripts/e2e-features.mjs      # restart / WebRTC disable / custom DNS end-to-end test
+node scripts/download-kernel.mjs 158.0.8127.107   # fetch + verify kernel into build/kernel
 pnpm build:installer               # produce release/FingerprintStudio-Setup-1.0.0-x64.exe
 ```
 
@@ -144,9 +157,10 @@ fingerprint-studio/
 
 | Command | What it covers | Last result |
 | --- | --- | --- |
-| `node scripts/selftest.mjs` | fingerprint randomization / reproducibility / locks / language-timezone pairing, flag assembly, validation, log redaction, SQLite, DPAPI, HTTP & SOCKS5 authenticated forwarding, wrong-password blocking | 18/18 pass |
+| `node scripts/selftest.mjs` | fingerprint randomization / reproducibility / locks / language-timezone pairing, flag assembly, validation, log redaction, SQLite, DPAPI, HTTP & SOCKS5 authenticated forwarding, wrong-password blocking, default kernel & migration, WebRTC disable flags, DoH validation and Local State writes | 25/25 pass |
 | `node scripts/e2e-launch.mjs` | real kernel launch, isolated data dir written, clean stop | pass |
 | `node scripts/e2e-multi.mjs 6` | 6 concurrent environments, distinct directories, all stopped | 6/6 pass |
+| `node scripts/e2e-features.mjs` | WebRTC disable injection (page sees `NotSupportedError`), DoH written to Local State, restart (new PID alive) | 9/9 pass |
 | `FP_SMOKE=1 dist\main.cjs` (Electron) | renderer, preload bridge, IPC, SQLite, kernel path resolution, font loading | pass |
 
 Details: [docs/验收记录.md](docs/验收记录.md) (Chinese).
@@ -161,6 +175,10 @@ Details: [docs/验收记录.md](docs/验收记录.md) (Chinese).
 4. **Platform**: Windows 10/11 x64 only for now.
 5. **Kernel source**: source for kernel 158 is not public yet; choose tag 148 or older if you want to patch the kernel.
 6. **No undetectability guarantee**: fingerprint spoofing only improves consistency and reduces rule hits.
+7. **Custom DNS is DoH only**: Chromium has no command-line switch for an arbitrary UDP DNS server; the project uses the
+   kernel's native DNS-over-HTTPS support. With a proxy bound, names are normally resolved by the proxy side.
+8. **WebRTC disabling is page-level injection**: the stub is installed through CDP, so sophisticated detectors reading
+   `Function.prototype.toString` may notice the rewritten API; the proxy-only mode remains a kernel-level restriction.
 
 ## Data & security
 
