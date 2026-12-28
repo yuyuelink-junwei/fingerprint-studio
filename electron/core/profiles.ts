@@ -31,7 +31,7 @@ export class ProfileRepo {
     const next: Profile = {
       ...p,
       webrtcMode: p.webrtcMode ?? 'proxy-only',
-      dnsMode: p.dnsMode === 'doh' ? 'doh' : 'system',
+      dnsMode: p.dnsMode === 'doh' ? 'doh' : 'auto',
       dnsTemplate: typeof p.dnsTemplate === 'string' ? p.dnsTemplate : '',
       updatedAt: Date.now(),
     };
@@ -137,7 +137,7 @@ export class ProfileRepo {
         extraArgs: incoming.extraArgs ?? '',
         startUrl: incoming.startUrl ?? 'about:blank',
         webrtcMode: incoming.webrtcMode ?? 'proxy-only',
-        dnsMode: incoming.dnsMode === 'doh' ? 'doh' : 'system',
+        dnsMode: incoming.dnsMode === 'doh' ? 'doh' : 'auto',
         dnsTemplate: typeof incoming.dnsTemplate === 'string' ? incoming.dnsTemplate : '',
         // 代理绑定不随导出迁移，避免误用别人的代理 id
         proxyId: null,

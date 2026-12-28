@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorText } from '../api';
 import type { Issue, KernelCatalogResult, MetaResult, PreviewResult, Profile, ProfileField, ProxyTestResult, SafeProxy } from '../types';
 import { Badge, Field, ProgressBar } from '../ui';
-import { DOH_PRESETS } from '../../electron/core/dns-templates';
+import { DEFAULT_DOH_TEMPLATE, DOH_PRESETS } from '../../electron/core/dns-templates';
+import { UA_VERSION_CEILING } from '../../electron/core/fingerprint';
 
 interface Props {
   id: string;

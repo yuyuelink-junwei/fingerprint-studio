@@ -19,8 +19,10 @@ entirely through command-line flags.
     region (language + timezone drawn as a matched pair).
   - Stored permanently after creation: the same environment keeps the same fingerprint across restarts; different seeds
     yield different results.
-  - Every field can be **locked** (kept when rerolling) or **rerolled individually**. Browser brand version follows the
-    kernel major version by default so UA and Client Hints stay consistent.
+  - Every field can be **locked** (kept when rerolling) or **rerolled individually**. The declared browser version is
+    aligned to the heuristic-probe ceiling (151) by default while the kernel keeps its real major version; the launcher
+    then overrides the whole UA string with `--user-agent` so `navigator.userAgent`, `Sec-CH-UA` and
+    `fullVersionList` all report the same version.
   - Optional "match timezone & language to the proxy exit IP"; the editor shows the final command line in real time plus
     contradiction warnings (e.g. Windows 7 with a new kernel, brand major version mismatch).
 - **Kernel flags**: `--fingerprint`, `--fingerprint-platform`, `--fingerprint-platform-version`, `--fingerprint-brand`,
@@ -31,8 +33,11 @@ entirely through command-line flags.
   over `--remote-debugging-pipe` (stdio pipes, no local port) and injects into every page before its scripts run:
   `RTCPeerConnection` still exists as a function but throws `NotSupportedError` when called, and `getUserMedia` rejects —
   pages cannot gather ICE candidates.
-- **Custom DNS (DoH)**: per-environment system default or DNS-over-HTTPS, with presets for Alibaba AliDNS, Tencent DNSPod,
-  360, Google, Cloudflare, OpenDNS, AdGuard, or any `https://` template. Written to the environment's `Local State`
+- **Custom DNS (DoH)**: per-environment **auto** (default) or DNS-over-HTTPS, with presets for Alibaba AliDNS, Tencent
+  DNSPod, 360, Google, Cloudflare, OpenDNS, AdGuard, or any `https://` template. In auto mode the launcher probes the
+  system resolver first: if a non-existent random hostname still resolves (classic VPN / transparent-proxy **fake-ip**),
+  it switches to DoH automatically, because fake-ip answers never leave the machine and detectors report
+  `resolver_count=0` ("DNS black hole"). Settings are written to the environment's `Local State`
   (`dns_over_https.mode=secure`) before launch; system DNS and hosts are untouched.
 - **Restart**: restart a running environment with one click (close → wait for exit → start again), keeping cookies and
   data while re-applying proxy, DNS and WebRTC settings.

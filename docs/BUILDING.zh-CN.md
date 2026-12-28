@@ -118,8 +118,8 @@ electron-builder --win nsis
 
 | 文件 | 说明 |
 | --- | --- |
-| `FingerprintStudio-Setup-1.1.0-x64.exe` | NSIS 单文件安装包（内置内核 158，约 280 MB） |
-| `FingerprintStudio-Setup-1.1.0-x64.exe.blockmap` | 增量更新块映射（electron-builder 自动生成） |
+| `FingerprintStudio-Setup-1.2.0-x64.exe` | NSIS 单文件安装包（内置内核 158，约 280 MB） |
+| `FingerprintStudio-Setup-1.2.0-x64.exe.blockmap` | 增量更新块映射（electron-builder 自动生成） |
 | `win-unpacked\FingerprintStudio.exe` | 免安装目录版（约 790 MB） |
 
 只打目录版：`pnpm build:dir`。
@@ -154,13 +154,13 @@ electron-builder --win nsis
 ## 8. 发布到 GitHub Releases
 
 ```powershell
-git tag v1.1.0
+git tag v1.2.0
 git push origin main --tags
-gh release create v1.1.0 release/FingerprintStudio-Setup-1.1.0-x64.exe `
-  --title "Fingerprint Studio v1.1.0" --notes-file docs/release-notes-v1.1.0.md
+gh release create v1.2.0 release/FingerprintStudio-Setup-1.2.0-x64.exe `
+  --title "Fingerprint Studio v1.2.0" --notes-file docs/release-notes-v1.2.0.md
 ```
 
-建议同时上传校验文件 `FingerprintStudio-Setup-1.1.0-x64.exe.sha256` 与免安装 zip（`portable`）；GitHub Release 单资产上限 2 GB，安装包约 280 MB 可直接上传。
+建议同时上传校验文件 `FingerprintStudio-Setup-1.2.0-x64.exe.sha256` 与免安装 zip（`portable`）；GitHub Release 单资产上限 2 GB，安装包约 280 MB 可直接上传。
 GitHub Release 单个资产上限 2 GB，本安装包约 264 MB 可直接上传。
 
 ## 9. 常见问题（Troubleshooting）
@@ -186,4 +186,4 @@ GitHub Release 单个资产上限 2 GB，本安装包约 264 MB 可直接上传�
 - [ ] 运行 `FP_SMOKE=1 release\win-unpacked\FingerprintStudio.exe` 通过（退出码 0）
 - [ ] 更新 `CHANGELOG.md` 与 `docs/release-notes-vX.Y.Z.md`
 - [ ] 确认默认内核不是已弃用的 150.0.7871.186（该版本 Canvas 回读会崩溃，表现为 Crashpad_NotConnectedToHandler）
-- [ ] 计算并发布 `*.sha256`（`Get-FileHash release\FingerprintStudio-Setup-1.1.0-x64.exe -Algorithm SHA256`）
+- [ ] 计算并发布 `*.sha256`（`Get-FileHash release\FingerprintStudio-Setup-1.2.0-x64.exe -Algorithm SHA256`）

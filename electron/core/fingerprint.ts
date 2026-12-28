@@ -2,7 +2,7 @@ import type { Brand, KernelRelease, OsPlatform, Profile, ProfileField, SpoofingS
 import { LOCKABLE_FIELDS, SPOOFING_KEYS } from './types';
 import { brandVersionFor, brandVersionMajor, localeForLang, localeForTimezone, osTemplate, OS_TEMPLATES, weightedPick, createRng, type LocaleTemplate } from './templates';
 import { clampInt, pick, randomSeed, stepInt, uuid } from './util';
-import { isValidDohTemplate } from './dns-templates';
+import { DEFAULT_DOH_TEMPLATE, isValidDohTemplate } from './dns-templates';
 
 export type IssueLevel = 'error' | 'warn';
 
@@ -32,6 +32,53 @@ const DEFAULT_SPOOFING: SpoofingSwitches = {
   clientrects: true,
   gpu: true,
 };
+
+/**
+ * 启发式引擎版本检测探针当前能识别的最高 Chrome 主版本。
+ *
+ * 检测站用 JS 特性探针推断“引擎版本”，探针表目前只覆盖到 151（实测 engine_version=151、
+ * engine_version_max=151）。内核是 158 时，UA 若声明 158 会被判定
+ * “UA 版本 ↔ 启发式检测版本差 ≥ 2 个大版本”（实测 major_diff=7，致命项）。
+ * 因此默认把 UA / Client Hints 声明的版本对齐到该上限，内核特性仍是真实大版本。
+ */
+export const UA_VERSION_CEILING = 151;
+
+/** 该内核默认对外声明的浏览器版本（Chrome 主版本限制在 UA_VERSION_CEILING 之内） */
+export function declaredBrandVersion(brand: Brand, kernel: KernelRelease, rng: () => number): string {
+  const capped = kernel.major > UA_VERSION_CEILING;
+  const base = capped ? `${UA_VERSION_CEILING}.0.0.0` : kernel.version;
+  if (brand === 'Chrome' || brand === 'Chromium') return base;
+  return brandVersionFor(brand, base, rng);
+}
+
+/** 升级迁移：把旧数据里“跟随内核”的品牌版本重写为默认声明版本；无需迁移时返回 null */
+export function realignBrandVersion(p: Profile, kernel: KernelRelease): string | null {
+  if (kernel.major <= UA_VERSION_CEILING) return null;
+  if (brandVersionMajor(p.brandVersion) !== kernel.major) return null;
+  return declaredBrandVersion(p.brand, kernel, createRng(p.seed, 'bv|' + p.brand));
+}
+
+const UA_PLATFORM_TOKENS: Record<OsPlatform, string> = {
+  windows: 'Windows NT 10.0; Win64; x64',
+  macos: 'Macintosh; Intel Mac OS X 10_15_7',
+  linux: 'X11; Linux x86_64',
+};
+
+/**
+ * 内核生成 UA 字符串时 `Chrome/<版本>` 令牌固定取内核主版本，`--fingerprint-brand-version`
+ * 只影响 Client Hints（UA-CH）。把 UA 版本降到大版本以对齐启发式检测探针时，必须显式用
+ * `--user-agent` 覆盖整条 UA，否则会变成 “UA 158 / Client Hints 151” 自相矛盾。
+ */
+export function buildUserAgentOverride(p: Profile, kernel: KernelRelease): string | null {
+  const major = brandVersionMajor(p.brandVersion);
+  if (!p.brandVersion || !major || major >= kernel.major) return null;
+  const platform = UA_PLATFORM_TOKENS[p.os] ?? UA_PLATFORM_TOKENS.windows;
+  const ua = `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+  if (p.brand === 'Edge') return `${ua} Edg/${p.brandVersion}`;
+  if (p.brand === 'Opera') return `${ua} OPR/${p.brandVersion}`;
+  if (p.brand === 'Vivaldi') return `${ua} Vivaldi/${p.brandVersion}`;
+  return ua;
+}
 
 function isLocked(p: Partial<Profile>, f: ProfileField): boolean {
   return Boolean(p.locks?.[f]);
@@ -65,7 +112,7 @@ export function emptyProfile(name: string): Profile {
     proxyId: null,
     webrtcMode: 'proxy-only',
     geoMatch: false,
-    dnsMode: 'system',
+    dnsMode: 'auto',
     dnsTemplate: '',
     spoofing: { ...DEFAULT_SPOOFING },
     locks: {},
@@ -111,20 +158,26 @@ export function randomizeProfile(input: Profile, opts: RandomizeOptions): { prof
 
   // 4) 品牌
   if (shouldReroll(input, 'brand', opts.fields)) {
-    const brands = tpl.brands.includes('Chrome') || tpl.brands.length === 0 ? tpl.brands : [...tpl.brands, 'Chrome' as Brand];
+    const allowed = tpl.brands.includes('Chrome') || tpl.brands.length === 0 ? tpl.brands : [...tpl.brands, 'Chrome' as Brand];
+    // 内核大版本高于启发式检测探针上限时，只有 Chrome 品牌能把 UA 字符串与 UA-CH 里的
+    // Google Chrome / Chromium 版本一起降到大版本（Edge/Opera/Vivaldi 的 UA-CH 中
+    // Chromium 版本仍跟随内核），因此默认只用 Chrome 品牌，避免 UA-CH 自相矛盾。
+    const brands = opts.kernel.major > UA_VERSION_CEILING ? ['Chrome' as Brand] : allowed;
     p.brand = pick(createRng(p.seed, 'brand|' + p.os), brands.length ? brands : ['Chrome']);
   }
   if (!tpl.brands.includes(p.brand)) {
     // 锁定的品牌在该系统上不常见，仍保留用户选择，但在 issues 里提示
   }
 
-  // 5) 品牌版本（默认与内核大版本一致）
-  if (shouldReroll(input, 'brandVersion', opts.fields) || !p.brandVersion || brandVersionMajor(p.brandVersion) !== opts.kernel.major) {
-    if (!(isLocked(input, 'brandVersion') && input.brandVersion)) {
-      p.brandVersion =
-        p.brand === 'Chrome' || p.brand === 'Chromium'
-          ? opts.kernel.version
-          : brandVersionFor(p.brand, opts.kernel.version, createRng(p.seed, 'bv|' + p.brand));
+  // 5) 品牌版本：默认跟随内核；内核高于启发式检测探针上限时，UA 声明的版本对齐到上限
+  //    （高于内核大版本的版本号无意义，会强制重算）
+  if (
+    shouldReroll(input, 'brandVersion', opts.fields) ||
+    !p.brandVersion ||
+    brandVersionMajor(p.brandVersion) > opts.kernel.major
+  ) {
+    if (!(isLocked(input, 'brandVersion') && input.brandVersion && brandVersionMajor(input.brandVersion) <= opts.kernel.major)) {
+      p.brandVersion = declaredBrandVersion(p.brand, opts.kernel, createRng(p.seed, 'bv|' + p.brand));
     }
   }
 
@@ -230,7 +283,9 @@ export function patchField(
       break;
     case 'brand':
       p.brand = value as Brand;
-      if (p.brand === 'Chrome' || p.brand === 'Chromium') p.brandVersion = kernel.version;
+      if (!isLocked(p, 'brandVersion')) {
+        p.brandVersion = declaredBrandVersion(p.brand, kernel, createRng(p.seed, 'bv|' + p.brand));
+      }
       break;
     case 'brandVersion':
       p.brandVersion = String(value);
@@ -275,7 +330,9 @@ export function patchField(
       p.hardwareConcurrency = verTpl.cores[Math.floor(createRng(p.seed, 'cores|fix')() * verTpl.cores.length) % verTpl.cores.length];
     }
     if (!tpl.brands.includes(p.brand) && !isLocked(p, 'brand')) p.brand = tpl.brands[0] ?? 'Chrome';
-    if ((p.brand === 'Chrome' || p.brand === 'Chromium') && !isLocked(p, 'brandVersion')) p.brandVersion = kernel.version;
+    if (!isLocked(p, 'brandVersion')) {
+      p.brandVersion = declaredBrandVersion(p.brand, kernel, createRng(p.seed, 'bv|' + p.brand));
+    }
   }
 
   p.updatedAt = Date.now();
@@ -300,13 +357,23 @@ export function validateProfile(p: Profile, kernel: KernelRelease): Issue[] {
   if (!tpl.brands.includes(p.brand)) {
     push('warn', 'brand', `${p.brand} 在 ${p.os} 上不是主流组合，容易被行为分析标记`);
   }
-  if (p.brand !== 'Chrome' && p.brand !== 'Chromium') {
-    const major = brandVersionMajor(p.brandVersion);
-    if (major !== kernel.major) {
-      push('error', 'brandVersion', `品牌版本主版本 ${major} 与内核大版本 ${kernel.major} 不一致，UA 与 Client Hints 会自相矛盾`);
+  const bvMajor = brandVersionMajor(p.brandVersion);
+  // 内核比启发式检测探针新时，允许（并且默认）把 UA 声明的版本降到大版本上限
+  const alignedToProbe = kernel.major > UA_VERSION_CEILING && bvMajor === UA_VERSION_CEILING;
+  if (p.brandVersion) {
+    if (bvMajor > kernel.major) {
+      push('error', 'brandVersion', `品牌版本主版本 ${bvMajor} 高于内核大版本 ${kernel.major}，UA 不能声明比引擎更新的版本`);
+    } else if (bvMajor !== kernel.major && !alignedToProbe) {
+      const msg = `品牌版本 ${p.brandVersion} 与内核 ${kernel.version} 不同：UA / Client Hints 将按 ${bvMajor} 声明`;
+      if (p.brand === 'Chrome' || p.brand === 'Chromium') push('warn', 'brandVersion', msg);
+      else push('error', 'brandVersion', `${msg}，且非 Chrome 品牌的 UA-CH 中 Chromium 版本仍跟随内核，建议改用 Chrome 品牌`);
+    } else if (alignedToProbe && p.brand !== 'Chrome' && p.brand !== 'Chromium') {
+      push(
+        'warn',
+        'brandVersion',
+        `内核 ${kernel.major} 高于启发式检测探针上限 ${UA_VERSION_CEILING}：${p.brand} 品牌在 UA-CH 里的 Chromium 版本仍是 ${kernel.major}，建议品牌改用 Chrome 以便完整对齐`,
+      );
     }
-  } else if (p.brandVersion && brandVersionMajor(p.brandVersion) !== kernel.major) {
-    push('warn', 'brandVersion', `品牌版本 ${p.brandVersion} 与内核 ${kernel.version} 不同，建议与内核保持一致`);
   }
 
   if (verTpl && !verTpl.cores.includes(p.hardwareConcurrency)) {
@@ -372,7 +439,15 @@ export function buildArgPreview(p: Profile, kernel: KernelRelease, proxyPort: nu
   out.push({ flag: '--fingerprint-platform', value: p.os, note: '操作系统' });
   out.push({ flag: '--fingerprint-platform-version', value: p.osVersion, note: '系统版本' });
   out.push({ flag: '--fingerprint-brand', value: p.brand, note: 'UA 品牌' });
-  out.push({ flag: '--fingerprint-brand-version', value: p.brandVersion, note: 'UA 版本' });
+  out.push({
+    flag: '--fingerprint-brand-version',
+    value: p.brandVersion,
+    note: brandVersionMajor(p.brandVersion) < kernel.major ? `UA / Client Hints 声明版本（对齐启发式检测上限 ${UA_VERSION_CEILING}，内核仍是 ${kernel.major}）` : 'UA / Client Hints 声明版本',
+  });
+  const uaOverride = buildUserAgentOverride(p, kernel);
+  if (uaOverride) {
+    out.push({ flag: '--user-agent', value: uaOverride, note: '内核 UA 字符串里的 Chrome 版本固定取内核大版本，这里显式覆盖以与 Client Hints 保持一致' });
+  }
   out.push({ flag: '--fingerprint-hardware-concurrency', value: String(p.hardwareConcurrency), note: 'CPU 核心数' });
   out.push({ flag: '--lang', value: p.lang, note: '界面语言' });
   out.push({ flag: '--accept-lang', value: p.acceptLang, note: 'Accept-Language 头' });
@@ -392,6 +467,12 @@ export function buildArgPreview(p: Profile, kernel: KernelRelease, proxyPort: nu
   }
   if (p.dnsMode === 'doh' && p.dnsTemplate?.trim()) {
     out.push({ flag: '安全 DNS (DoH)', value: p.dnsTemplate.trim(), note: '写入该环境 Local State 的 dns_over_https（mode=secure），由内核内置解析器使用' });
+  } else if (p.dnsMode !== 'doh') {
+    out.push({
+      flag: '安全 DNS (DoH)',
+      value: '自动',
+      note: `系统 DNS；启动时检测到 fake-ip（VPN / 透明代理接管）会自动改用 ${DEFAULT_DOH_TEMPLATE}`,
+    });
   }
   const disabled = SPOOFING_KEYS.filter((k) => !p.spoofing[k]);
   if (disabled.length) {
@@ -418,6 +499,10 @@ export function buildChromiumArgs(
   if (p.osVersion) args.push(`--fingerprint-platform-version=${p.osVersion}`);
   args.push(`--fingerprint-brand=${p.brand}`);
   if (p.brandVersion) args.push(`--fingerprint-brand-version=${p.brandVersion}`);
+  // UA 版本降到大版本（对齐启发式检测探针）时，内核 UA 字符串里的 Chrome 令牌仍是内核版本，
+  // 必须显式覆盖，否则会出现 “UA 158 / Client Hints 151” 自相矛盾。
+  const uaOverride = buildUserAgentOverride(p, kernel);
+  if (uaOverride) args.push(`--user-agent=${uaOverride}`);
   args.push(`--fingerprint-hardware-concurrency=${p.hardwareConcurrency}`);
   if (p.lang) args.push(`--lang=${p.lang}`);
   if (p.acceptLang) args.push(`--accept-lang=${p.acceptLang}`);

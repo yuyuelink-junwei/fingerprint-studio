@@ -3,6 +3,39 @@
 All notable changes to this project are documented here.
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.2.0] - 2026-12-28
+
+### Fixed
+
+- **指纹检测站「UA 版本 ↔ 启发式检测版本」判为致命（UA 声明 158、启发式探针只覆盖到 151，major_diff=7）**：
+  内核 158.0.8127.107 的真实大版本比检测站的 JS 特性探针表新，UA 里声明 158 会被判定为“追新跑分”。
+  现在默认把 UA / Client Hints 声明的版本对齐到探针上限 **151.0.0.0**：传 `--fingerprint-brand-version=151.0.0.0`
+  （UA-CH 的 Google Chrome / Chromium 版本一起跟随），并用 `--user-agent=<按平台拼出的完整 UA>` 覆盖 UA 字符串。
+  实测页面内 `navigator.userAgent` / `navigator.appVersion`、`userAgentData.brands` / `fullVersionList` /
+  `uaFullVersion` 与 `Sec-CH-UA` 请求头全部为 151.0.0.0，不再出现 “UA 158 / Client Hints 151” 自相矛盾。
+  内核特性仍是真实 158；在编辑页把「品牌版本」改回内核版本即可恢复原行为（此时不再注入 `--user-agent`）。
+- **指纹检测站「DNS 黑洞（VPN fake-ip）」：DNS 查询完全没出网（resolver_count=0）**：
+  系统 DNS 被 VPN / 透明代理以 fake-ip 接管时（解析不存在的域名也返回 198.18.x.x），浏览器的域名查询根本不出网，
+  检测站因此读到 `resolver_count=0`。现在 DNS 解析默认改为「自动」：启动前用一个随机不存在的域名探测 fake-ip，
+  命中则自动改用 DoH（默认 AliDNS）并把 `dns_over_https.mode=secure` 写入该环境的 `Local State`，
+  让域名查询真正经 HTTPS 发到公共解析器（实测 `localtest.me` 可解析到真实 `127.0.0.1`）。
+- 「品牌版本 ≠ 内核大版本」的校验改为：降版本（对齐探针）放行，高于内核大版本才报错；
+  非 Chrome 品牌降版本会提示 UA-CH 里的 Chromium 版本仍跟随内核。
+
+### Added
+
+- 环境「品牌版本」支持**低于内核大版本**（UA 版本对齐），并自动补 `--user-agent` 覆盖，保证 UA 字符串与 Client Hints 一致。
+- DNS 解析新增「自动（推荐）」模式；`resolveDnsForLaunch()` 负责 fake-ip 探测、DoH 模板回退，启动日志记录判定结果。
+- 升级迁移：旧环境里“品牌版本 = 内核版本”的默认值会按需重写为对齐版本（`realignBrandVersion`，幂等）。
+- 自测扩充到 29 项（新增 UA 对齐、`--user-agent` 覆盖、旧数据迁移、DNS 自动 DoH 判定）。
+- 新增 `docs/release-notes-v1.2.0.md`。
+
+### Changed
+
+- 内核大版本高于探针上限时，新建环境默认品牌固定为 Chrome：只有 Chrome 品牌能让 UA 字符串与 UA-CH 的
+  Chromium 版本一起降版对齐（Edge / Opera / Vivaldi 的 UA-CH 中 Chromium 版本仍跟随内核）。
+- 环境编辑页 DNS 选项「系统 / 内核默认」更名为「自动（推荐）」：系统 DNS 正常时用系统 DNS，检测到 fake-ip 时自动 DoH。
+
 ## [1.1.0] - 2026-12-27
 
 ### Fixed

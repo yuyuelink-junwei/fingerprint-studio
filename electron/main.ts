@@ -9,6 +9,7 @@ import { computePaths, ensureDirs, type AppPaths } from './core/paths';
 import { loadSettings, saveSettings } from './core/settings';
 import { ProfileRepo } from './core/profiles';
 import { ProxyRepo } from './core/proxies';
+import { UA_VERSION_CEILING, realignBrandVersion } from './core/fingerprint';
 import { Launcher } from './core/launch';
 import type { AppSettings } from './core/types';
 import { registerIpc } from './ipc';
@@ -91,6 +92,32 @@ async function bootstrap(): Promise<AppContext> {
 
   const profiles = new ProfileRepo(store);
   const proxies = new ProxyRepo(store);
+
+  // UA 版本对齐迁移：旧环境保存的是“品牌版本 = 内核版本”（158.x）。
+  // 内核大版本高于启发式检测探针上限时，UA 声明这么新的版本会被判定
+  // “UA 版本 ↔ 启发式检测版本差 ≥ 2 个大版本”，这里一次性改写成对齐版本。
+  const kernelMajor = Number.parseInt(String(settings.kernelVersion).split('.')[0] ?? '', 10) || 0;
+  if (kernelMajor > UA_VERSION_CEILING) {
+    const releaseForAlign = {
+      version: settings.kernelVersion,
+      major: kernelMajor,
+      url: '',
+      fileName: '',
+      supportsGpuVendorArgs: false,
+      supportsDisableSpoofing: true,
+    };
+    let migrated = 0;
+    for (const p of profiles.list()) {
+      const aligned = realignBrandVersion(p, releaseForAlign);
+      if (aligned && aligned !== p.brandVersion) {
+        profiles.save({ ...p, brandVersion: aligned });
+        migrated += 1;
+      }
+    }
+    if (migrated > 0) {
+      logger.info(`UA 声明版本已对齐启发式检测上限 ${UA_VERSION_CEILING}：${migrated} 个环境`);
+    }
+  }
 
   const broadcast = (channel: string, payload: unknown) => {
     for (const w of BrowserWindow.getAllWindows()) {

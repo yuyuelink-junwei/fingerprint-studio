@@ -20,6 +20,12 @@ export const DOH_PRESETS: DohPreset[] = [
   { id: 'adguard-cn', label: 'AdGuard DNS（亚洲）', template: 'https://dns.adguard-dns.com/dns-query' },
 ];
 
+/**
+ * 检测到系统 DNS 被 fake-ip / 透明代理接管时自动启用的 DoH。
+ * 选国内可直连的 AliDNS，避免 DoH 服务器本身也解析不到。
+ */
+export const DEFAULT_DOH_TEMPLATE = 'https://dns.alidns.com/dns-query';
+
 /** 校验 DoH 模板地址：必须是 https:// 开头的绝对 URL，且不含空白字符 */
 export function isValidDohTemplate(value: string | undefined | null): boolean {
   const t = (value ?? '').trim();

@@ -14,11 +14,12 @@
 - **指纹随机与自定义**
   - 默认随机生成一套**互相匹配**的指纹：操作系统 → 系统版本 → CPU 核心数 → 窗口尺寸 → 区域（语言 + 时区成对抽取）。
   - 生成后固定入库，同一环境每次启动保持一致；不同种子产生差异。
-  - 每个字段可**锁定**（随机时保持不动）或**单项重随**；品牌版本默认跟随内核大版本，避免 UA 与 Client Hints 矛盾。
+- 每个字段可**锁定**（随机时保持不动）或**单项重随**；品牌版本（UA 声明版本）默认对齐启发式检测探针可识别的上限 **151.0.0.0**（内核特性仍是 158），并自动追加 `--user-agent` 让 UA 字符串与 Client Hints 完全一致；也可手填内核版本随时改回。
   - 可选「按代理出口 IP 自动匹配时区与语言」；编辑页实时显示最终命令行与矛盾提示（如 Windows 7 配新内核、品牌主版本与内核不一致）。
 - **内核参数**：`--fingerprint`、`--fingerprint-platform`、`--fingerprint-platform-version`、`--fingerprint-brand`、`--fingerprint-brand-version`、`--fingerprint-hardware-concurrency`、`--lang`、`--accept-lang`、`--timezone`、`--proxy-server`、`--disable-non-proxied-udp`、`--window-size`，以及 144+ 的 `--disable-spoofing=font,audio,canvas,clientrects,gpu`（142 及以下自动退化为 `--disable-gpu-fingerprint`）。
 - **WebRTC 策略**：仅走代理（`--disable-non-proxied-udp`）/ 内核默认 / **禁用 WebRTC**。禁用模式经 `--remote-debugging-pipe`（stdio 管道，不开放本地端口）在每个页面脚本执行前注入拦截：`RTCPeerConnection` 仍存在但调用即抛 `NotSupportedError`，`getUserMedia` 被拒绝，页面无法收集候选地址。
-- **自定义 DNS（DoH）**：每个环境可选择系统默认或 DNS-over-HTTPS，内置阿里 / 腾讯 DNSPod / 360 / Google / Cloudflare / OpenDNS / AdGuard 预设，也可填写任意 `https://` 模板；启动前写入该环境 user-data-dir 的 `Local State`（`dns_over_https.mode=secure`），不改系统 DNS / hosts。
+- **自定义 DNS（DoH）与 DNS 黑洞防护**：每个环境可选择「自动（默认）」或 DNS-over-HTTPS，内置阿里 / 腾讯 DNSPod / 360 / Google / Cloudflare / OpenDNS / AdGuard 预设，也可填写任意 `https://` 模板；启动前写入该环境 user-data-dir 的 `Local State`（`dns_over_https.mode=secure`），不改系统 DNS / hosts。
+  自动模式会在拉起内核前解析一个不存在的随机域名：若系统 DNS 返回了地址（VPN / 透明代理的 fake-ip），说明浏览器的域名查询根本没有出网（检测站会读到 `resolver_count=0`），此时自动改用 DoH 解析，让查询真正经 HTTPS 发往公共解析器。
 - **环境重启**：运行中的环境可一键重启（关闭旧进程 → 等待退出 → 重新拉起），保留 Cookie 与数据并重新应用代理、DNS、WebRTC 设置。
 - **本地代理认证转发**：内核的 `--proxy-server` 不支持带账号密码的代理，因此启动器为每个运行环境在 `127.0.0.1` 随机端口起一个本地转发代理，由它向上游注入 HTTP Basic / SOCKS5 认证；**上游认证失败直接返回 502 并阻止启动，绝不回退直连**。
 - **安全**：代理密码用 Windows DPAPI 加密存库（不可用时降级 AES-256-GCM）；日志统一脱敏（密码 / Cookie / Authorization 一律替换为 `***`）；本地监听只绑定 `127.0.0.1`；渲染层 `contextIsolation` + CSP 白名单。
@@ -32,9 +33,9 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `FingerprintStudio-Setup-1.1.0-x64.exe` | 单文件安装包（启动器 + 内置内核 158.0.8127.107） |
-| `FingerprintStudio-Setup-1.1.0-x64.exe.sha256` | 安装包 SHA-256 校验值 |
-| `FingerprintStudio-1.1.0-x64-portable.zip` | 免安装版压缩包 |
+| `FingerprintStudio-Setup-1.2.0-x64.exe` | 单文件安装包（启动器 + 内置内核 158.0.8127.107） |
+| `FingerprintStudio-Setup-1.2.0-x64.exe.sha256` | 安装包 SHA-256 校验值 |
+| `FingerprintStudio-1.2.0-x64-portable.zip` | 免安装版压缩包 |
 
 要求：Windows 10 / 11 x64。
 
@@ -42,7 +43,7 @@
 2. 安装包**未做代码签名**（无证书），SmartScreen 提示「未知发布者」时选「更多信息 → 仍要运行」。
 3. 安装完成后桌面/开始菜单出现「指纹浏览器工作台」快捷方式，启动即可；内核已内置，无需联网下载。
 
-> 也可下载 `FingerprintStudio-1.1.0-x64-portable.zip`（免安装版，解压后运行 `FingerprintStudio.exe`）。
+> 也可下载 `FingerprintStudio-1.2.0-x64-portable.zip`（免安装版，解压后运行 `FingerprintStudio.exe`）。
 
 升级安装会保留 `%APPDATA%\FingerprintStudio` 下的环境配置与浏览器数据；卸载时会弹窗询问是否同时删除用户数据。
 
@@ -69,7 +70,7 @@
 | 代理 | `--proxy-server=http://127.0.0.1:<本地端口>` | 认证由启动器本地转发层注入 |
 | WebRTC（仅走代理） | `--disable-non-proxied-udp` | 默认模式，防真实 IP 泄漏 |
 | WebRTC（禁用） | 无命令行开关；`--remote-debugging-pipe` + CDP 注入 | 启动前把 `RTCPeerConnection` 换成抛 `NotSupportedError` 的桩，首屏以 `about:blank` 启动后再导航 |
-| 自定义 DNS | 写入 `user-data-dir\Local State` 的 `dns_over_https` | `{mode:"secure", templates:"https://…/dns-query"}`；系统默认时 `mode:"off"` |
+| 自定义 DNS | 写入 `user-data-dir\Local State` 的 `dns_over_https` | `{mode:"secure", templates:"https://…/dns-query"}`；自动模式下探测到 fake-ip 才启用 DoH，否则 `mode:"off"` |
 | 伪装开关 | `--disable-spoofing=font,audio,canvas,clientrects,gpu` | 内核 144+ 支持；142 及以下退化 |
 | 窗口 | `--window-size=W,H` | 窗口尺寸，**不是**屏幕分辨率伪装 |
 
@@ -81,12 +82,12 @@
 pnpm install                       # 安装依赖（含 electron、esbuild）
 pnpm dev                           # 开发模式（Vite 热更新 + Electron）
 pnpm typecheck                     # 类型检查
-node scripts/selftest.mjs          # 核心逻辑自测（25 项）
+node scripts/selftest.mjs          # 核心逻辑自测（29 项）
 node scripts/e2e-launch.mjs        # 真机拉起内核的端到端测试（headless）
 node scripts/e2e-multi.mjs 6       # 并发 6 个环境隔离测试
 node scripts/e2e-features.mjs      # 重启 / WebRTC 禁用 / 自定义 DNS 端到端测试
 node scripts/download-kernel.mjs 158.0.8127.107   # 下载并校验内核到 build/kernel
-pnpm build:installer               # 生成 release/FingerprintStudio-Setup-1.1.0-x64.exe
+pnpm build:installer               # 生成 release/FingerprintStudio-Setup-1.2.0-x64.exe
 ```
 
 详细的构建说明（含镜像、签名、常见问题）见 **[docs/BUILDING.zh-CN.md](docs/BUILDING.zh-CN.md)**（[English](docs/BUILDING.en.md)）。
@@ -124,7 +125,7 @@ fingerprint-studio/
 
 | 命令 | 内容 | 最近一次结果 |
 | --- | --- | --- |
-| `node scripts/selftest.mjs` | 指纹随机/可复现/锁定/语言时区配对、参数组装、矛盾检测、脱敏、SQLite、DPAPI、HTTP 与 SOCKS5 认证转发、错误密码阻断、内核默认版本与迁移、WebRTC 禁用参数、DoH 校验与 Local State 写入 | 25/25 通过 |
+| `node scripts/selftest.mjs` | 指纹随机/可复现/锁定/语言时区配对、参数组装、矛盾检测、脱敏、SQLite、DPAPI、HTTP 与 SOCKS5 认证转发、错误密码阻断、内核默认版本与迁移、WebRTC 禁用参数、DoH 校验与 Local State 写入、UA 版本对齐与迁移、DNS 自动 DoH 决策 | 29/29 通过 |
 | `node scripts/e2e-launch.mjs` | 真实拉起内核、独立数据目录落盘、关闭后状态归零 | 通过 |
 | `node scripts/e2e-multi.mjs 6` | 并发 6 个环境、目录互不相同、全部可关闭 | 6/6 通过 |
 | `node scripts/e2e-features.mjs` | WebRTC 禁用注入（页面脚本看到 `NotSupportedError`）、DoH 写入 Local State、重启（PID 变化且存活） | 9/9 通过 |
@@ -140,8 +141,9 @@ fingerprint-studio/
 4. **平台**：目前仅支持 Windows 10/11 x64。
 5. **内核源码**：158 的内核源码尚未公开；自行打补丁请选择 148 及更早的 tag。
 6. **不能保证不被识别**：指纹伪装只能提高一致性、降低被规则命中的概率。
-7. **自定义 DNS 仅支持 DoH**：Chromium 不支持把任意 UDP DNS 服务器地址作为命令行参数，本项目通过内核原生的安全 DNS（DNS-over-HTTPS）实现；已绑定代理时域名通常由代理端解析。
-8. **WebRTC 禁用是页面层注入**：通过 CDP 注入的桩函数实现，高级指纹检测站点（如读取 `Function.prototype.toString`）可能识别出 API 被改写；仅走代理模式仍然是内核级限制。
+7. **自定义 DNS 仅支持 DoH**：Chromium 不支持把任意 UDP DNS 服务器地址作为命令行参数，本项目通过内核原生的安全 DNS（DNS-over-HTTPS）实现；已绑定代理时域名通常由代理端解析，此时 DNS 是否出网取决于上游代理。
+8. **UA 声明版本与内核版本可以不同**：默认把 UA / Client Hints 声明的 Chrome 主版本对齐到启发式检测探针可识别的上限（151），内核特性仍是真实大版本（158）。如果检测站更新了探针表，可在环境编辑里把「品牌版本」改回内核版本。
+9. **WebRTC 禁用是页面层注入**：通过 CDP 注入的桩函数实现，高级指纹检测站点（如读取 `Function.prototype.toString`）可能识别出 API 被改写；仅走代理模式仍然是内核级限制。
 
 ## 数据与安全
 

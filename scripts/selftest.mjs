@@ -467,7 +467,7 @@ check('旧设置里残留 150 时会自动迁移到 158', () => {
 });
 check('新建环境默认：DNS 系统默认、WebRTC 仅走代理', () => {
   const { profile } = fp.createProfile({ name: 'd', kernel: core.defaultRelease(), geoMatch: false });
-  assert(profile.dnsMode === 'system' && profile.dnsTemplate === '', 'dns 默认值不对');
+  assert(profile.dnsMode === 'auto' && profile.dnsTemplate === '', 'dns 默认值不对');
   assert(profile.webrtcMode === 'proxy-only', 'webrtc 默认值不对');
 });
 check('WebRTC=disabled：加 --remote-debugging-pipe 并以 about:blank 起步', () => {
@@ -523,6 +523,67 @@ check('矛盾检测：DoH 模板非法为 error，旧内核给出弃用提示', 
   assert(!issues.some((i) => i.field === 'dnsTemplate' && i.level === 'error'), '合法模板不应报 error');
   const old = fp.validateProfile(profile, core.findRelease('150.0.7871.186'));
   assert(old.some((i) => i.field === 'kernel' && i.message.includes('Crashpad_NotConnectedToHandler')), '旧内核应提示崩溃缺陷');
+});
+
+console.log('\n[9] UA 版本对齐（启发式检测）/ DNS 自动 DoH');
+check('默认把 UA 版本对齐到启发式检测上限，并用 --user-agent 覆盖 UA 字符串', () => {
+  const rel = core.defaultRelease();
+  const { profile } = fp.createProfile({ name: 'ua', kernel: rel, geoMatch: false });
+  assert(profile.brand === 'Chrome', '内核大版本高于探针上限时应默认使用 Chrome 品牌');
+  const ceiling = `${fp.UA_VERSION_CEILING}.0.0.0`;
+  assert(profile.brandVersion === ceiling, `默认品牌版本应对齐到 ${ceiling}，实际 ${profile.brandVersion}`);
+  const args = fp.buildChromiumArgs(profile, rel, { userDataDir: 'C:\\ud' });
+  assert(args.includes(`--fingerprint-brand-version=${ceiling}`), '品牌版本参数未对齐');
+  const ua = args.find((a) => a.startsWith('--user-agent='));
+  assert(Boolean(ua), '缺少 --user-agent 覆盖');
+  assert(ua.includes(`Chrome/${ceiling}`), 'UA 字符串里的 Chrome 版本未对齐：' + ua);
+  assert(!ua.includes(`Chrome/${rel.major}.`), 'UA 字符串仍带内核大版本');
+  const issues = fp.validateProfile(profile, rel).filter((i) => i.field === 'brandVersion');
+  assert(issues.length === 0, '默认对齐状态不应报 brandVersion 问题：' + JSON.stringify(issues));
+});
+check('UA 版本高于内核报错；改回内核版本后不再覆盖 --user-agent', () => {
+  const rel = core.defaultRelease();
+  const { profile } = fp.createProfile({ name: 'ua2', kernel: rel, geoMatch: false });
+  const bad = { ...profile, brandVersion: `${rel.major + 1}.0.0.0` };
+  assert(
+    fp.validateProfile(bad, rel).some((i) => i.field === 'brandVersion' && i.level === 'error'),
+    '高于内核大版本应报 error',
+  );
+  const follow = { ...profile, brandVersion: rel.version };
+  const args = fp.buildChromiumArgs(follow, rel, {});
+  assert(!args.some((a) => a.startsWith('--user-agent=')), '跟随内核版本时不应覆盖 --user-agent');
+  assert(
+    !fp.validateProfile(follow, rel).some((i) => i.field === 'brandVersion' && i.level === 'error'),
+    '跟随内核版本不应报 error',
+  );
+});
+check('realignBrandVersion 只迁移“跟随内核”的旧数据', () => {
+  const rel = core.defaultRelease();
+  const p = fp.emptyProfile('old');
+  p.seed = 12345;
+  p.brand = 'Chrome';
+  p.brandVersion = rel.version;
+  assert(fp.realignBrandVersion(p, rel) === `${fp.UA_VERSION_CEILING}.0.0.0`, '旧数据应迁移到对齐版本');
+  p.brandVersion = `${fp.UA_VERSION_CEILING}.0.0.0`;
+  assert(fp.realignBrandVersion(p, rel) === null, '已对齐的数据不应重复迁移');
+  assert(fp.realignBrandVersion(p, core.findRelease('150.0.7871.186')) === null, '内核未超上限时不应迁移');
+});
+await checkAsync('DNS：doh 模式校验模板并回退默认，auto 模式按 fake-ip 探测决定', async () => {
+  const forced = await core.resolveDnsForLaunch({ dnsMode: 'doh', dnsTemplate: 'https://dns.google/dns-query' });
+  assert(forced.mode === 'doh' && forced.template === 'https://dns.google/dns-query', 'doh 模式未使用自定义模板');
+  assert(!forced.note, '合法模板不应产生回退提示');
+  const fallback = await core.resolveDnsForLaunch({ dnsMode: 'doh', dnsTemplate: 'ftp://bad' });
+  assert(fallback.mode === 'doh' && fallback.template === core.DEFAULT_DOH_TEMPLATE, '非法模板应回退到默认 DoH');
+  assert(Boolean(fallback.note), '非法模板应给出提示');
+  const probe = await core.probeFakeIpDns(800);
+  assert(typeof probe.fakeIp === 'boolean', '探测结果格式不对');
+  const auto = await core.resolveDnsForLaunch({ dnsMode: 'auto', dnsTemplate: '' });
+  if (probe.fakeIp) {
+    assert(auto.mode === 'doh' && auto.template === core.DEFAULT_DOH_TEMPLATE, 'fake-ip 环境应自动改用 DoH');
+    assert(Boolean(auto.note), 'fake-ip 自动切换应给出提示');
+  } else {
+    assert(auto.mode === 'system', '正常 DNS 环境应沿用系统解析');
+  }
 });
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

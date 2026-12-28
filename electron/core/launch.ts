@@ -12,7 +12,7 @@ import { resolveKernel } from './kernel';
 import { LocalProxyForwarder } from './proxy';
 import type { AppSettings } from './types';
 import { profileDataDir } from './paths';
-import { applyDnsToUserData } from './dns';
+import { applyDnsToUserData, resolveDnsForLaunch } from './dns';
 import { startWebRtcGuard, type WebRtcGuardHandle } from './webrtc-guard';
 
 export interface RuntimeEntry {
@@ -131,12 +131,22 @@ export class Launcher {
     // ---- 组装参数并启动 ----
     const userDataDir = profileDataDir(this.deps.paths, profile.id);
     mkdirSync(userDataDir, { recursive: true });
-    // 自定义 DNS（DoH）：在拉起内核前写入该环境用户数据目录的 Local State
+    // DNS：在拉起内核前写入该环境用户数据目录的 Local State。
+    // auto（默认）会先探测系统 DNS 是否被 fake-ip / 透明代理接管：是则自动改用 DoH，
+    // 否则沿用系统 DNS。fake-ip 会让浏览器的域名查询根本不出网，检测站读到 resolver_count=0。
+    const warnings: string[] = [];
     try {
-      applyDnsToUserData(userDataDir, profile.dnsMode, profile.dnsTemplate);
+      const dns = await resolveDnsForLaunch(profile);
+      applyDnsToUserData(userDataDir, dns.mode, dns.template);
+      if (dns.note) {
+        warnings.push(dns.note);
+        log.warn('DNS：' + dns.note, { profile: profile.name });
+      } else {
+        log.info('DNS 配置', { profile: profile.name, mode: dns.mode, template: dns.template || '(系统默认)' });
+      }
     } catch (err) {
       forwarder?.close();
-      return { ok: false, error: `写入自定义 DNS 配置失败：${(err as Error).message}` };
+      return { ok: false, error: `写入 DNS 配置失败：${(err as Error).message}` };
     }
     const args = buildChromiumArgs(profile, kernel.release ?? {
       version: kernel.version,
@@ -146,8 +156,6 @@ export class Launcher {
       supportsGpuVendorArgs: false,
       supportsDisableSpoofing: true,
     }, { proxyPort: profile.proxyId ? proxyPort : null, userDataDir });
-
-    const warnings: string[] = [];
 
     // WebRTC 禁用需要 stdio 管道（fd 3/4）承载 CDP 通信；其余模式保持精简的 stdout/stderr 管道
     const webrtcDisabled = profile.webrtcMode === 'disabled';

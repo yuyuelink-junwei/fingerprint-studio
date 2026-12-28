@@ -1,6 +1,8 @@
+import { randomBytes } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isValidDohTemplate } from './dns-templates';
+import { DEFAULT_DOH_TEMPLATE, isValidDohTemplate } from './dns-templates';
 
 /**
  * 每个环境的「自定义 DNS」落地。
@@ -87,4 +89,70 @@ export function clearDohFromUserData(userDataDir: string): void {
     delete state[DNS_KEY];
     writeLocalState(userDataDir, state);
   }
+}
+
+export interface FakeIpProbe {
+  /** 系统 DNS 把“不存在的域名”也解析出了地址（fake-ip / NXDOMAIN 劫持） */
+  fakeIp: boolean;
+  /** 探测用的随机域名 */
+  host: string;
+  /** 劫持应答的地址 */
+  address?: string;
+}
+
+let fakeIpCache: { at: number; value: FakeIpProbe } | null = null;
+
+/**
+ * 探测系统 DNS 是不是 fake-ip / 被透明代理接管。
+ *
+ * 原理：解析一个绝不可能存在的随机子域（`fp-xxxxxxxx.example.com`）。
+ *  - 正常 DNS：返回 NXDOMAIN（Node 的 lookup 抛 ENOTFOUND）；
+ *  - fake-ip（VPN / 透明代理常见做法）：立刻返回 198.18.x.x 之类的假地址。
+ *
+ * 出现后者时，浏览器的域名查询根本没有出网，检测站的 DNS 探针会读到 resolver_count=0，
+ * 被判定为“DNS 黑洞（VPN fake-ip）”。改用 DoH 后查询会真正经 HTTPS 发到公共解析器。
+ */
+export async function probeFakeIpDns(timeoutMs = 1500): Promise<FakeIpProbe> {
+  if (fakeIpCache && Date.now() - fakeIpCache.at < 15_000) return fakeIpCache.value;
+  const host = `fp-${randomBytes(4).toString('hex')}.example.com`;
+  let value: FakeIpProbe = { fakeIp: false, host };
+  try {
+    const res = await Promise.race([
+      lookup(host, { family: 4 }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('dns probe timeout')), timeoutMs)),
+    ]);
+    value = { fakeIp: true, host, address: (res as { address: string }).address };
+  } catch {
+    /* NXDOMAIN 或超时：按正常 DNS 处理，不改变行为 */
+  }
+  fakeIpCache = { at: Date.now(), value };
+  return value;
+}
+
+/**
+ * 计算本次启动实际要写入 Local State 的 DNS 配置。
+ *  - 显式 DoH：模板合法就用模板，非法则回退默认模板；
+ *  - auto / 系统默认：探测到 fake-ip 时自动改用默认 DoH，否则关闭内核 DoH（走系统 DNS）。
+ */
+export async function resolveDnsForLaunch(profile: {
+  dnsMode?: string;
+  dnsTemplate?: string;
+}): Promise<{ mode: 'doh' | 'system'; template: string; note?: string }> {
+  const userTemplate = isValidDohTemplate(profile.dnsTemplate) ? profile.dnsTemplate!.trim() : '';
+  if (profile.dnsMode === 'doh') {
+    return {
+      mode: 'doh',
+      template: userTemplate || DEFAULT_DOH_TEMPLATE,
+      note: userTemplate ? undefined : `DoH 模板地址无效，已回退到默认 ${DEFAULT_DOH_TEMPLATE}`,
+    };
+  }
+  const probe = await probeFakeIpDns();
+  if (probe.fakeIp) {
+    return {
+      mode: 'doh',
+      template: userTemplate || DEFAULT_DOH_TEMPLATE,
+      note: `系统 DNS 把不存在的域名 ${probe.host} 解析成了 ${probe.address ?? '地址'}（fake-ip / 透明代理接管），已自动改用 DoH 解析，避免域名查询不出网`,
+    };
+  }
+  return { mode: 'system', template: '' };
 }

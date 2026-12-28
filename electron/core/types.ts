@@ -13,8 +13,13 @@ export type ProxyProtocol = 'http' | 'https' | 'socks5';
  *    把 RTCPeerConnection / webkitRTCPeerConnection 换成调用即抛 NotSupportedError 的桩
  */
 export type WebRtcMode = 'proxy-only' | 'default' | 'disabled';
-/** 自定义 DNS：system = 内核/系统默认；doh = 安全 DNS（DNS-over-HTTPS，写入该环境用户数据目录的 Local State） */
-export type DnsMode = 'system' | 'doh';
+/**
+ * DNS 解析策略：
+ *  - auto：系统 / 内核默认。启动时探测系统 DNS 是否被 fake-ip（VPN / 透明代理）接管，
+ *    若接管则自动改用 DoH，避免检测站看到 resolver_count=0（“DNS 黑洞”）
+ *  - doh：强制使用自定义 DoH 模板（写入该环境用户数据目录的 Local State）
+ */
+export type DnsMode = 'auto' | 'doh';
 
 /** `--disable-spoofing` 对应的五个可关闭项（Chrome 144+） */
 export interface SpoofingSwitches {
