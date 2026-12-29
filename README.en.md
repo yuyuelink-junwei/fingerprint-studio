@@ -51,7 +51,7 @@ entirely through command-line flags.
   upstream authentication. **If upstream authentication fails it returns 502 and blocks the launch — never a direct fallback.**
 - **Security & privacy**: proxy passwords are encrypted with Windows DPAPI (AES-256-GCM fallback); logs are redacted
   (passwords, cookies, Authorization headers → `***`); local listeners bind to `127.0.0.1` only; renderer uses
-  `contextIsolation` with a strict CSP allow-list. **All data stays on this machine — nothing is uploaded.**
+  `contextIsolation` with a strict CSP allow-list.
 - **Kernel management**: multi-version catalog, download with progress, mandatory SHA-256 verification, atomic
   extraction, side-by-side versions for rollback, custom kernel exe supported.
 - **Branding**: icon and brand assets come from the [kernoq-brand](https://github.com/yuyuelink-junwei/kernoq-brand)

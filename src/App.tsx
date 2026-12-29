@@ -82,7 +82,13 @@ export function App() {
             </button>
           ))}
           <div className="sidebar-foot">
-            <div>数据仅存本机，不上传</div>
+            <div
+              style={{ cursor: 'pointer' }}
+              title="在浏览器中打开 KernoQ 官网"
+              onClick={() => void api.app.openExternal('https://www.kernoq.top')}
+            >
+              KernoQ官网：www.kernoq.top
+            </div>
           </div>
         </div>
 

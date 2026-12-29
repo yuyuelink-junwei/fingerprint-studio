@@ -348,13 +348,24 @@ export function Settings({ toast }: Props) {
           <span className="v mono">
             {info?.platform} / {info?.arch}
           </span>
+          <span className="k">官网</span>
+          <span className="v">
+            <a
+              href="https://www.kernoq.top"
+              title="在浏览器中打开 KernoQ 官网"
+              style={{ cursor: 'pointer' }}
+              onClick={(e) => {
+                e.preventDefault();
+                void api.app.openExternal('https://www.kernoq.top');
+              }}
+            >
+              KernoQ官网：www.kernoq.top
+            </a>
+          </span>
         </div>
         <div className="field-hint" style={{ marginTop: 10, lineHeight: 1.8 }}>
           本项目基于 fingerprint-chromium（BSD-3-Clause）与其上游 Ungoogled Chromium 分发，二进制与源码的版权归原作者所有，
           分发时须保留版权与许可声明，详见随包附带的 THIRD-PARTY-LICENSES.md。原作者不提供技术支持。
-        </div>
-        <div className="field-hint" style={{ marginTop: 6, lineHeight: 1.8 }}>
-          数据仅存本机：环境配置、代理信息与浏览器数据都保存在上面的数据目录，不会上传到任何服务器。
         </div>
       </div>
 

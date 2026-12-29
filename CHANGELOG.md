@@ -13,7 +13,7 @@ All notable changes to this project are documented here.
   生成 256/128/64/48/32/16 六种尺寸的 `build/icon.ico`（安装包、窗口、快捷方式共用）。
 - **数据目录迁移**：`%APPDATA%\FingerprintStudio` → `%APPDATA%\KernoQ`，启动时若新目录不存在会自动把旧目录整体改名过去，
   老用户的环境、代理、Cookie 不会丢。
-- 去掉侧边栏「首期支持 Windows 10/11 x64」表述，保留并强调「数据仅存本机，不上传」；README / 设置页「关于」同步说明数据仅存本机。
+- 去掉侧边栏「首期支持 Windows 10/11 x64」表述，改为展示并可直接点击打开 **KernoQ 官网：www.kernoq.top**；设置页「关于」同步增加官网入口。
 
 ### Added
 
