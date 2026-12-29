@@ -3,7 +3,7 @@ import { LOCKABLE_FIELDS, SPOOFING_KEYS } from './types';
 import { brandVersionFor, brandVersionMajor, localeForLang, localeForTimezone, osTemplate, OS_TEMPLATES, weightedPick, createRng, type LocaleTemplate } from './templates';
 import { clampInt, pick, randomSeed, stepInt, uuid } from './util';
 import { DEFAULT_DOH_TEMPLATE, isValidDohTemplate } from './dns-templates';
-import { dedupeUrls, isValidStartUrl, MAX_START_URLS } from './url-presets';
+import { DEFAULT_START_URL, dedupeUrls, isValidStartUrl, MAX_START_URLS } from './url-presets';
 
 export type IssueLevel = 'error' | 'warn';
 
@@ -118,8 +118,8 @@ export function emptyProfile(name: string): Profile {
     spoofing: { ...DEFAULT_SPOOFING },
     locks: {},
     windowSize: { width: 1600, height: 837 },
-    startUrls: [],
-    startUrl: 'about:blank',
+    startUrls: [DEFAULT_START_URL],
+    startUrl: DEFAULT_START_URL,
     extraArgs: '',
     lastLaunchedAt: null,
   };
@@ -127,11 +127,11 @@ export function emptyProfile(name: string): Profile {
 
 /**
  * 该环境启动时要打开的 URL 列表（有序）。
- * 兼容只有 startUrl 的旧数据；列表为空时回退到 about:blank。
+ * 兼容只有 startUrl 的旧数据；列表为空时回退到默认启动页 https://ippure.com。
  */
 export function resolveStartUrls(p: Pick<Profile, 'startUrl' | 'startUrls'>): string[] {
   const list = dedupeUrls(Array.isArray(p.startUrls) && p.startUrls.length ? p.startUrls : [p.startUrl]);
-  return list.length ? list : ['about:blank'];
+  return list.length ? list : [DEFAULT_START_URL];
 }
 
 /**

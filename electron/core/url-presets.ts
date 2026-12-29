@@ -16,6 +16,9 @@ export interface UrlPreset {
 
 export const URL_PRESET_GROUPS: UrlPresetGroup[] = ['常用', '购物', '影视', '音乐', 'AI', '工具'];
 
+/** 默认启动页：未配置启动 URL 时打开这个地址 */
+export const DEFAULT_START_URL = 'https://ippure.com';
+
 export const URL_PRESETS: UrlPreset[] = [
   // ---- 常用 ----
   { id: 'kernoq-blog', label: 'KernoQ 博客', url: 'https://blog.kernoq.top', group: '常用' },
@@ -63,6 +66,7 @@ export const URL_PRESETS: UrlPreset[] = [
 
   // ---- 工具 ----
   { id: 'google', label: 'Google', url: 'https://www.google.com', group: '工具' },
+  { id: 'ippure', label: 'IPPure 纯净度', url: DEFAULT_START_URL, group: '工具' },
   { id: 'bing', label: 'Bing', url: 'https://www.bing.com', group: '工具' },
   { id: 'baidu', label: '百度', url: 'https://www.baidu.com', group: '工具' },
   { id: 'github', label: 'GitHub', url: 'https://github.com', group: '工具' },

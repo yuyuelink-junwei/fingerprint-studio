@@ -51,6 +51,7 @@ profile.forceFlags = undefined;
 profile.proxyId = null;
 profile.webrtcMode = 'default';
 profile.extraArgs = '--headless=new\n--disable-gpu';
+profile.startUrls = ['about:blank'];
 profile.startUrl = 'about:blank';
 profiles.create(profile);
 

@@ -47,7 +47,7 @@ export function App() {
 
   return (
     <div className="app">
-      <div className="titlebar">
+      <div className="titlebar" onDoubleClick={() => void api.window.toggleMaximize()}>
         <div className="brand">
           <div className="logo" />
           <span>KernoQ指纹浏览器</span>

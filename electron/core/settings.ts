@@ -10,7 +10,7 @@ export function defaultSettings(dataDir: string): AppSettings {
     dataDir,
     maxRunning: 0,
     logLevel: 'info',
-    defaultStartUrl: 'about:blank',
+    defaultStartUrl: 'https://ippure.com',
     autoRandomOnCreate: true,
     autoGeoMatch: false,
     minimizeToTray: false,

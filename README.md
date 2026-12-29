@@ -26,7 +26,7 @@
 - **安全与隐私**：代理密码用 Windows DPAPI 加密存库（不可用时降级 AES-256-GCM）；日志统一脱敏（密码 / Cookie / Authorization 一律替换为 `***`）；本地监听只绑定 `127.0.0.1`；渲染层 `contextIsolation` + CSP 白名单。
 - **内核管理**：多版本清单、带进度下载、强制 SHA-256 校验、原子解压、多版本并存可随时回退、支持指定自定义内核 exe。
 - **一键安装**：NSIS 单文件安装包已内置内核，安装目录可选、创建桌面快捷方式、升级保留数据、卸载询问是否删除用户数据。
-- **品牌**：图标与品牌资源取自 [kernoq-brand](https://github.com/yuyuelink-junwei/kernoq-brand) 仓库；设置页内可扫码打赏作者（完全自愿）。
+- **品牌与官网**：图标与品牌资源取自 [kernoq-brand](https://github.com/yuyuelink-junwei/kernoq-brand) 仓库；官网 https://www.kernoq.top；设置页「打赏作者」按钮会在系统浏览器单独打开爱发电打赏页（完全自愿）。默认启动页为 https://ippure.com。
 - **界面全中文**，并内置开源字体 [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC)（SIL OFL 1.1），不依赖目标机器是否装有中文字体。
 
 ## 下载与安装

@@ -36,7 +36,7 @@ export class ProfileRepo {
       dnsMode: p.dnsMode === 'doh' ? 'doh' : 'auto',
       dnsTemplate: typeof p.dnsTemplate === 'string' ? p.dnsTemplate : '',
       startUrls: urls,
-      startUrl: urls[0] ?? 'about:blank',
+      startUrl: urls[0] ?? '',
       updatedAt: Date.now(),
     };
     this.store.put('profiles', next);

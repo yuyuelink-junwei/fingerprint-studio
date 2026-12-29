@@ -239,7 +239,7 @@ export function Editor({ id, meta, toast, onBack }: Props) {
                   onChange={(next) => {
                     // startUrl 是兼容字段，始终镜像第一项
                     patch('startUrls', next, true);
-                    patch('startUrl', next[0] ?? 'about:blank', true);
+                    patch('startUrl', next[0] ?? '', true);
                   }}
                 />
               </div>

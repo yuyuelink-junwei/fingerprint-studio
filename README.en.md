@@ -54,8 +54,9 @@ entirely through command-line flags.
   `contextIsolation` with a strict CSP allow-list.
 - **Kernel management**: multi-version catalog, download with progress, mandatory SHA-256 verification, atomic
   extraction, side-by-side versions for rollback, custom kernel exe supported.
-- **Branding**: icon and brand assets come from the [kernoq-brand](https://github.com/yuyuelink-junwei/kernoq-brand)
-  repository; the settings page shows a voluntary "tip the author" QR code.
+- **Branding & site**: icon and brand assets come from the [kernoq-brand](https://github.com/yuyuelink-junwei/kernoq-brand)
+  repository; official site https://www.kernoq.top; the settings page opens a voluntary Afdian tip page in the system
+  browser. The default start page is https://ippure.com.
 - **One-click install**: single NSIS installer with the kernel bundled, selectable install directory, desktop shortcut,
   data-preserving upgrades, and an uninstall prompt asking whether to delete user data.
 - **Chinese UI** with the open-source [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) font

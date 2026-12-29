@@ -3,6 +3,27 @@
 All notable changes to this project are documented here.
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.3.2] - 2026-12-29
+
+### Changed
+
+- **默认启动页改为 `https://ippure.com`**：新建环境的启动 URL 默认是它；旧环境里 `startUrl` 为空或 `about:blank` 且没有显式
+  `startUrls` 的，启动器会把默认值迁移过来（用户自己选过的站点不动）。预定义站点「工具」分组也新增「IPPure 纯净度」。
+- **打赏改为打开爱发电网页**：不再内嵌二维码（原二维码在部分窗口尺寸下显示不全），设置页「打赏作者」改为按钮，
+  点击在系统浏览器单独打开爱发电打赏页。
+- 版本号与产物名同步为 `1.3.2`（`KernoQ-Setup-1.3.2-x64.exe`）。
+
+### Fixed
+
+- **窗口控制按钮重复**：窗口原本同时有系统原生标题栏（最小化/最大化/关闭）和界面内自绘标题栏，
+  现在改为无边框窗口（`frame: false`），只保留自绘标题栏；标题栏双击同样可最大化/还原。
+
+## [1.3.1] - 2026-12-29
+
+### Changed
+
+- 侧边栏去掉「首期支持 Windows 10/11 x64」，改为「KernoQ官网：www.kernoq.top」，点击即在系统浏览器打开；设置页「关于」同步增加官网入口。
+
 ## [1.3.0] - 2026-12-29
 
 ### Changed

@@ -66,7 +66,7 @@ export function UrlPicker({ value, onChange, disabled }: Props) {
     <div>
       <div className="field-label">启动 URL（可多选）</div>
       <div className="field-hint" style={{ marginBottom: 8 }}>
-        点选下面的预定义站点（再点一次取消），或手动添加任意地址；顺序即标签页打开顺序，留空则打开 about:blank。
+        点选下面的预定义站点（再点一次取消），或手动添加任意地址；顺序即标签页打开顺序，留空则打开默认页 https://ippure.com。
       </div>
 
       {URL_PRESET_GROUPS.map((group) => (
@@ -123,7 +123,7 @@ export function UrlPicker({ value, onChange, disabled }: Props) {
 
       <div style={{ marginTop: 10 }}>
         {selected.length === 0 ? (
-          <div className="field-hint">未选择：启动后停在 about:blank。</div>
+          <div className="field-hint">未选择：启动后打开默认页 https://ippure.com。</div>
         ) : (
           selected.map((url, i) => (
             <div key={url} className="row-inline" style={{ gap: 8, marginBottom: 4 }}>

@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, errorText } from '../api';
 import type { AppInfo, AppSettings, KernelCatalogResult, KernelProgress } from '../types';
 import { Badge, Field, ProgressBar } from '../ui';
-import donationQr from '../assets/donation-qr.jpg';
+
+/** 打赏作者页面（爱发电）——在系统浏览器中单独打开，不再内嵌二维码 */
+const DONATION_URL =
+  'https://ifdian.net/order/create?user_id=16c7d0eef12811f1ae3e52540083324c&remark=&affiliate_code=';
 
 interface Props {
   toast: (kind: 'ok' | 'err' | 'info', text: string) => void;
@@ -372,30 +375,13 @@ export function Settings({ toast }: Props) {
       {/* ----------------------------------------------------------- donate */}
       <div className="panel">
         <h2>打赏作者</h2>
-        <div className="field-hint" style={{ marginBottom: 10, lineHeight: 1.8 }}>
-          如果这个工具帮你节省了时间，欢迎扫码请作者喝杯咖啡。打赏完全自愿，不影响任何功能。
+        <div className="field-hint" style={{ marginBottom: 12, lineHeight: 1.8 }}>
+          如果这个工具帮你节省了时间，欢迎请作者喝杯咖啡。打赏完全自愿，不影响任何功能。
+          点击下面的按钮会在系统浏览器中单独打开爱发电打赏页面。
         </div>
-        <div className="row-inline" style={{ alignItems: 'flex-start', gap: 16 }}>
-          <img
-            src={donationQr}
-            alt="打赏二维码"
-            style={{
-              width: 200,
-              height: 200,
-              objectFit: 'contain',
-              borderRadius: 10,
-              background: '#fff',
-              padding: 8,
-              border: '1px solid var(--border, #3333)',
-            }}
-          />
-          <div className="field-hint" style={{ lineHeight: 1.9 }}>
-            <div>微信 / 支付宝扫码打赏</div>
-            <div className="mono" style={{ fontSize: 12, opacity: 0.8 }}>
-              KernoQ 指纹浏览器 · 感谢支持
-            </div>
-          </div>
-        </div>
+        <button className="btn primary" type="button" onClick={() => void api.app.openExternal(DONATION_URL)}>
+          打开爱发电打赏页
+        </button>
       </div>
     </div>
   );

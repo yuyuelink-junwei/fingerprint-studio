@@ -65,6 +65,7 @@ function check(name, ok, detail = '') {
   profile.proxyId = null;
   profile.webrtcMode = 'disabled';
   profile.extraArgs = '--headless=new\n--disable-gpu';
+  profile.startUrls = ['about:blank'];
   profile.startUrl = 'about:blank';
   profile.dnsMode = 'doh';
   profile.dnsTemplate = 'https://dns.google/dns-query';
@@ -117,6 +118,7 @@ function check(name, ok, detail = '') {
   profile.proxyId = null;
   profile.webrtcMode = 'default';
   profile.extraArgs = '--headless=new\n--disable-gpu';
+  profile.startUrls = ['about:blank'];
   profile.startUrl = 'about:blank';
   profiles.create(profile);
   const first = await launcher.start(profile.id);
@@ -141,6 +143,7 @@ function check(name, ok, detail = '') {
   profile.proxyId = null;
   profile.webrtcMode = 'default';
   profile.extraArgs = '--headless=new\n--disable-gpu';
+  profile.startUrls = ['about:blank'];
   profile.startUrl = 'about:blank';
   profiles.create(profile);
   const r = await launcher.restart(profile.id);

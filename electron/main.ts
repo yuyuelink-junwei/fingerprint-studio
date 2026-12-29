@@ -10,6 +10,7 @@ import { loadSettings, saveSettings } from './core/settings';
 import { ProfileRepo } from './core/profiles';
 import { ProxyRepo } from './core/proxies';
 import { UA_VERSION_CEILING, realignBrandVersion } from './core/fingerprint';
+import { DEFAULT_START_URL } from './core/url-presets';
 import { Launcher } from './core/launch';
 import type { AppSettings } from './core/types';
 import { registerIpc } from './ipc';
@@ -137,6 +138,23 @@ async function bootstrap(): Promise<AppContext> {
     }
     if (migrated > 0) {
       logger.info(`UA 声明版本已对齐启发式检测上限 ${UA_VERSION_CEILING}：${migrated} 个环境`);
+    }
+  }
+
+  // 默认启动页迁移：旧环境的默认值是 about:blank，现在默认改为 KernoQ 的检测页 https://ippure.com。
+  // 只迁移“没有显式 startUrls、且 startUrl 为空或 about:blank”的环境，用户自己选过的站点不动。
+  {
+    let migrated = 0;
+    for (const p of profiles.list()) {
+      const explicit = Array.isArray(p.startUrls) && p.startUrls.length > 0;
+      const legacy = (p.startUrl ?? '').trim();
+      if (!explicit && (!legacy || legacy === 'about:blank')) {
+        profiles.save({ ...p, startUrls: [DEFAULT_START_URL], startUrl: DEFAULT_START_URL });
+        migrated += 1;
+      }
+    }
+    if (migrated > 0) {
+      logger.info(`默认启动页已改为 ${DEFAULT_START_URL}：${migrated} 个环境`);
     }
   }
 
@@ -319,6 +337,8 @@ async function createWindow(): Promise<void> {
     minWidth: 1100,
     minHeight: 720,
     show: false,
+    // 使用界面内自带的自绘标题栏（最小化/最大化/关闭按钮），去掉系统原生标题栏与边框，避免出现两套窗口控制按钮
+    frame: false,
     backgroundColor: '#0e1117',
     title: APP_DISPLAY_NAME,
     autoHideMenuBar: true,

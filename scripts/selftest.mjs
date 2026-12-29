@@ -139,7 +139,7 @@ check('命令行参数齐全', () => {
   assert(joined.includes('--disable-non-proxied-udp'), '缺少 WebRTC 防泄漏开关');
   assert(joined.includes('--disable-spoofing=audio,gpu'), '关闭项未正确拼装');
   assert(joined.includes('--user-data-dir=C:\\tmp\\ud'), '缺少 user-data-dir');
-  assert(args[args.length - 1] === 'about:blank', '缺少启动 URL');
+  assert(args[args.length - 1] === core.DEFAULT_START_URL, '缺少启动 URL（应为默认页）');
 });
 
 check('144 之前的内核使用旧 GPU 参数', () => {
@@ -474,6 +474,7 @@ check('WebRTC=disabled：加 --remote-debugging-pipe 并以 about:blank 起步',
   const { profile } = fp.createProfile({ name: 'w', kernel: core.defaultRelease(), geoMatch: false });
   profile.webrtcMode = 'disabled';
   profile.proxyId = null;
+  profile.startUrls = ['https://ping0.cc/'];
   profile.startUrl = 'https://ping0.cc/';
   const args = fp.buildChromiumArgs(profile, core.defaultRelease(), { userDataDir: 'C:\\ud' });
   assert(args.includes('--remote-debugging-pipe'), '应包含 --remote-debugging-pipe');
