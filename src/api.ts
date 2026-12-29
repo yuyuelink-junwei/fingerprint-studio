@@ -15,6 +15,13 @@ import type {
 } from './types';
 import type { Issue } from '../electron/core/fingerprint';
 
+export interface ExtensionInfo {
+  dir: string;
+  name: string;
+  version: string;
+  valid: boolean;
+}
+
 interface FpBridge {
   app: {
     info(): Promise<AppInfo>;
@@ -25,6 +32,9 @@ interface FpBridge {
     openExternal(url: string): Promise<boolean>;
     restart(): Promise<void>;
     pickDirectory(): Promise<string | null>;
+    listExtensions(): Promise<ExtensionInfo[]>;
+    addExtensionDir(dir: string): Promise<{ ok: boolean; error?: string; settings?: AppSettings }>;
+    removeExtensionDir(dir: string): Promise<AppSettings>;
     onLauncher(cb: (evt: LauncherEvent) => void): () => void;
     onKernelProgress(cb: (p: KernelProgress) => void): () => void;
   };
@@ -121,6 +131,9 @@ export const api = {
     openExternal: (url: string) => bridge().app.openExternal(url),
     restart: () => bridge().app.restart(),
     pickDirectory: () => bridge().app.pickDirectory(),
+    listExtensions: () => bridge().app.listExtensions(),
+    addExtensionDir: (dir: string) => bridge().app.addExtensionDir(dir),
+    removeExtensionDir: (dir: string) => bridge().app.removeExtensionDir(dir),
     onLauncher: (cb: (e: LauncherEvent) => void) => bridge().app.onLauncher(cb),
     onKernelProgress: (cb: (p: KernelProgress) => void) => bridge().app.onKernelProgress(cb),
   },

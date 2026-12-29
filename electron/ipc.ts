@@ -13,6 +13,7 @@ import { ALL_LANGS, ALL_TIMEZONES, LOCALES, OS_TEMPLATES } from './core/template
 import { LOCKABLE_FIELDS, SPOOFING_KEYS, type AppSettings, type Profile, type ProfileField } from './core/types';
 import { profileDataDir } from './core/paths';
 import { dedupeUrls } from './core/url-presets';
+import { readExtensionInfo, validExtensionDirs } from './core/launch';
 
 const FP_FIELDS: ProfileField[] = [
   'seed',
@@ -101,6 +102,44 @@ export function registerIpc(ctx: AppContext): void {
     const res = await dialog.showOpenDialog({ properties: ['openDirectory'], title: '选择目录' });
     if (res.canceled || !res.filePaths.length) return null;
     return res.filePaths[0];
+  });
+
+  /* ------------------------------------------------------- extensions */
+
+  ipcMain.handle('app:list-extensions', () => {
+    return (ctx.settings.extensionDirs ?? []).map((dir) => {
+      const info = readExtensionInfo(dir);
+      return info
+        ? { dir, name: info.name, version: info.version, valid: true }
+        : { dir, name: '(无效或已删除)', version: '', valid: false };
+    });
+  });
+
+  ipcMain.handle('app:add-extension-dir', async (_e, dirRaw: string) => {
+    const dir = String(dirRaw ?? '').trim();
+    if (!dir) return { ok: false, error: '目录为空' };
+    if (!existsSync(dir)) return { ok: false, error: '目录不存在' };
+    const info = readExtensionInfo(dir);
+    if (!info) {
+      return {
+        ok: false,
+        error: '该目录不是解压后的扩展程序：根目录需要 manifest.json（可从 Chrome 应用商店下载 CRX 后解压，或获取扩展源码）',
+      };
+    }
+    const current = ctx.settings.extensionDirs ?? [];
+    if (!current.includes(dir)) {
+      ctx.settings = ctx.saveSettings({ ...ctx.settings, extensionDirs: [...current, dir] });
+      ctx.log.info('已添加扩展目录', { dir, name: info.name, version: info.version });
+    }
+    return { ok: true, settings: ctx.settings };
+  });
+
+  ipcMain.handle('app:remove-extension-dir', (_e, dirRaw: string) => {
+    const dir = String(dirRaw ?? '').trim();
+    const next = (ctx.settings.extensionDirs ?? []).filter((d) => d !== dir);
+    ctx.settings = ctx.saveSettings({ ...ctx.settings, extensionDirs: next });
+    ctx.log.info('已移除扩展目录', { dir });
+    return ctx.settings;
   });
 
   /* ------------------------------------------------------------- settings */
@@ -246,7 +285,10 @@ export function registerIpc(ctx: AppContext): void {
     if (!p) throw new Error('环境不存在');
     const release = currentRelease(ctx);
     const resolved = resolveKernel(ctx.paths, ctx.store, ctx.settings);
-    const args = buildChromiumArgs(p, release, { userDataDir: profileDataDir(ctx.paths, p.id) });
+    const args = buildChromiumArgs(p, release, {
+      userDataDir: profileDataDir(ctx.paths, p.id),
+      extensionDirs: validExtensionDirs(ctx.settings.extensionDirs),
+    });
     return {
       exePath: resolved?.exePath ?? null,
       args,

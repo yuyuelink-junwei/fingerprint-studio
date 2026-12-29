@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.4.0] - 2026-12-29
+
+### Added
+
+- **扩展程序（手动加载）**：设置页新增「扩展程序」面板，可添加/移除解压后的扩展目录（根目录含 manifest.json），启动环境时自动以
+  `--load-extension=目录1,目录2` 传入；目录无效会被忽略。实测该内核支持 `--load-extension`，扩展 content script 可生效。
+- 预定义启动 URL 新增：**Google 账号**、**Chrome 应用商店**、**扩展管理页（chrome://extensions）**；启动 URL 现在也允许 `chrome://` 内置页面。
+- 自测 34 项（新增 [11] 组 2 项）。
+
+### 说明
+
+- 内置内核基于 ungoogled Chromium：**Google 网页登录可用**（Cookie 按环境隔离），但 **Chrome 应用商店不能在线安装扩展**，
+  扩展只能手动加载（上游 issue #22 确认为 ungoogled chromium 特性）；Chrome 内置账号同步不可用。
+- 打赏改为打开爱发电网页（v1.3.2 起）：设置页按钮 → 系统浏览器打开爱发电打赏页。
+
 ## [1.3.2] - 2026-12-29
 
 ### Changed

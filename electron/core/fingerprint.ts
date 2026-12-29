@@ -503,6 +503,7 @@ export function buildArgPreview(p: Profile, kernel: KernelRelease, proxyPort: nu
     }
   }
   out.push({ flag: '--window-size', value: `${p.windowSize.width},${p.windowSize.height}`, note: '窗口尺寸（不等于屏幕分辨率伪装）' });
+  out.push({ flag: '扩展程序', value: '--load-extension=<在「设置 → 扩展程序」中配置>', note: '内置内核基于 ungoogled Chromium，Chrome 应用商店不能在线安装，需手动加载解压后的扩展目录' });
   const startUrls = resolveStartUrls(p);
   out.push({
     flag: '启动 URL',
@@ -516,7 +517,7 @@ export function buildArgPreview(p: Profile, kernel: KernelRelease, proxyPort: nu
 export function buildChromiumArgs(
   p: Profile,
   kernel: KernelRelease,
-  opts: { proxyPort?: number | null; userDataDir?: string } = {},
+  opts: { proxyPort?: number | null; userDataDir?: string; extensionDirs?: string[] } = {},
 ): string[] {
   const args: string[] = [];
   if (opts.userDataDir) args.push(`--user-data-dir=${opts.userDataDir}`);
@@ -542,6 +543,12 @@ export function buildChromiumArgs(
   if (p.webrtcMode === 'disabled') {
     // 启动器通过 stdio 管道（fd 3/4）注入 WebRTC 禁用脚本，不开放本地调试端口
     args.push('--remote-debugging-pipe');
+  }
+  // 手动加载的扩展程序（解压后的扩展目录，含 manifest.json）。
+  // ungoogled Chromium 不支持从 Chrome 应用商店在线安装，扩展只能以 --load-extension 方式加载。
+  const extDirs = (opts.extensionDirs ?? []).map((d) => (d ?? '').trim()).filter(Boolean);
+  if (extDirs.length) {
+    args.push(`--load-extension=${extDirs.join(',')}`);
   }
 
   const disabled = SPOOFING_KEYS.filter((k) => !p.spoofing[k]);

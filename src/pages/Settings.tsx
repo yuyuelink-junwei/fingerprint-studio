@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, errorText } from '../api';
+import { api, errorText, type ExtensionInfo } from '../api';
 import type { AppInfo, AppSettings, KernelCatalogResult, KernelProgress } from '../types';
 import { Badge, Field, ProgressBar } from '../ui';
 
@@ -18,13 +18,20 @@ export function Settings({ toast }: Props) {
   const [progress, setProgress] = useState<{ percent: number; message: string; phase: string } | null>(null);
   const [installing, setInstalling] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [extensions, setExtensions] = useState<ExtensionInfo[]>([]);
 
   const reload = useCallback(async () => {
     try {
-      const [s, i, c] = await Promise.all([api.settings.get(), api.app.info(), api.kernel.catalog()]);
+      const [s, i, c, exts] = await Promise.all([
+        api.settings.get(),
+        api.app.info(),
+        api.kernel.catalog(),
+        api.app.listExtensions(),
+      ]);
       setSettings(s);
       setInfo(i);
       setCatalog(c);
+      setExtensions(exts);
     } catch (err) {
       toast('err', errorText(err));
     }
@@ -137,6 +144,32 @@ export function Settings({ toast }: Props) {
         return;
       }
       toast('info', '数据目录已记录，重启启动器后生效');
+    } catch (err) {
+      toast('err', errorText(err));
+    }
+  }
+
+  async function addExtension() {
+    try {
+      const dir = await api.app.pickDirectory();
+      if (!dir) return;
+      const res = await api.app.addExtensionDir(dir);
+      if (!res.ok) {
+        toast('err', res.error ?? '添加失败');
+        return;
+      }
+      toast('ok', '已添加扩展目录（新启动或重启环境后生效）');
+      await reload();
+    } catch (err) {
+      toast('err', errorText(err));
+    }
+  }
+
+  async function removeExtension(dir: string) {
+    try {
+      await api.app.removeExtensionDir(dir);
+      toast('ok', '已移除扩展目录');
+      await reload();
     } catch (err) {
       toast('err', errorText(err));
     }
@@ -335,6 +368,56 @@ export function Settings({ toast }: Props) {
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>新建环境时按代理出口自动匹配时区/语言</span>
           </label>
         </div>
+      </div>
+
+      {/* ------------------------------------------------------- extensions */}
+      <div className="panel">
+        <h2>扩展程序（手动加载）</h2>
+        <div className="field-hint" style={{ marginBottom: 10, lineHeight: 1.8 }}>
+          内置内核基于 ungoogled Chromium：<b>Chrome 应用商店不能在线安装扩展</b>，扩展只能手动加载。
+          添加解压后的扩展目录（根目录需有 <span className="mono">manifest.json</span>）后，所有环境启动时都会通过
+          <span className="mono"> --load-extension </span>加载它们。
+          <br />
+          获取方法：在浏览器打开「Chrome 应用商店」找到扩展，用 CRX 下载/解压工具得到扩展文件夹，或直接使用扩展的源码目录。
+        </div>
+        <div className="row-inline" style={{ gap: 8, marginBottom: 10 }}>
+          <button className="btn sm primary" onClick={() => void addExtension()}>
+            添加扩展目录…
+          </button>
+          <span className="field-hint">已添加 {extensions.length} 个；修改后需重新启动（或重启）环境才生效</span>
+        </div>
+        {extensions.length === 0 ? (
+          <div className="field-hint">尚未添加扩展程序。</div>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th style={{ width: 220 }}>扩展名称</th>
+                <th style={{ width: 90 }}>版本</th>
+                <th>目录</th>
+                <th style={{ width: 90 }}>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {extensions.map((ext) => (
+                <tr key={ext.dir}>
+                  <td>
+                    {ext.name} {ext.valid ? null : <Badge kind="err">无效</Badge>}
+                  </td>
+                  <td className="mono">{ext.version || '—'}</td>
+                  <td className="mono" style={{ wordBreak: 'break-all', fontSize: 12 }}>
+                    {ext.dir}
+                  </td>
+                  <td>
+                    <button className="btn sm ghost" onClick={() => void removeExtension(ext.dir)}>
+                      移除
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       {/* ------------------------------------------------------------ about */}

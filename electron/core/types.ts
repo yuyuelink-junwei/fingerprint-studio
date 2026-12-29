@@ -175,6 +175,12 @@ export interface AppSettings {
   autoGeoMatch: boolean;
   /** 关闭页面时最小化到托盘 */
   minimizeToTray: boolean;
+  /**
+   * 手动加载的扩展程序目录（解压后的扩展文件夹，含 manifest.json）。
+   * 启动环境时以 `--load-extension=dir1,dir2` 传给内核。
+   * 注意：内置内核基于 ungoogled Chromium，Chrome 应用商店不能在线安装，扩展只能手动加载。
+   */
+  extensionDirs: string[];
   updatedAt: number;
 }
 

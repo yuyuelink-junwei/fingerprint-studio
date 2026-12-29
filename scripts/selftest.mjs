@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, connect } from 'node:net';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -620,6 +620,40 @@ check('多 URL：普通模式按顺序作为多个标签参数；WebRTC 禁用�
   assert(!disabled.some((a) => urls.includes(a)), '禁用模式不应把 URL 直接放命令行');
   const issues = fp.validateProfile({ ...profile, startUrls: ['https://ok.com', 'javascript:alert(1)'], startUrl: 'https://ok.com' }, rel);
   assert(issues.some((i) => i.field === 'startUrls' && i.level === 'error'), '非法启动 URL 应报 error');
+});
+
+console.log('\n[11] 手动加载扩展（--load-extension）');
+check('扩展目录校验与 --load-extension 参数拼装', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fp-ext-selftest-'));
+  try {
+    const good = join(dir, 'good');
+    mkdirSync(good);
+    writeFileSync(join(good, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Good Ext', version: '1.2.3' }));
+    const bad = join(dir, 'bad');
+    mkdirSync(bad);
+    assert(core.runtime.isValidExtensionDir(good) === true, '含 manifest.json 的目录应有效');
+    assert(core.runtime.isValidExtensionDir(bad) === false, '无 manifest.json 的目录应无效');
+    assert(core.runtime.isValidExtensionDir(dir) === false, '父目录应无效');
+    assert(core.runtime.validExtensionDirs([good, bad, '', 'C:\\不存在的目录']).join('|') === good, '应过滤掉无效目录');
+    const info = core.runtime.readExtensionInfo(good);
+    assert(info && info.name === 'Good Ext' && info.version === '1.2.3', 'readExtensionInfo 读取有误');
+    const rel = core.defaultRelease();
+    const { profile } = fp.createProfile({ name: 'ext', kernel: rel, geoMatch: false });
+    const args = fp.buildChromiumArgs(profile, rel, { extensionDirs: [good] });
+    assert(args.includes('--load-extension=' + good), '缺少 --load-extension 参数');
+    const none = fp.buildChromiumArgs(profile, rel, {});
+    assert(!none.some((a) => a.startsWith('--load-extension=')), '未配置扩展时不应出现 --load-extension');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+check('启动 URL 支持 chrome:// 内置页面与 Google / 商店预设', () => {
+  assert(core.isValidStartUrl('chrome://extensions') === true, 'chrome://extensions 应作为合法启动 URL');
+  assert(core.normalizeUrl('chrome://extensions') === 'chrome://extensions', 'chrome:// 应原样保留');
+  const urls = core.URL_PRESETS.map((p) => p.url);
+  for (const must of ['https://accounts.google.com', 'https://chromewebstore.google.com', 'chrome://extensions']) {
+    assert(urls.includes(must), '缺少预设 ' + must);
+  }
 });
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

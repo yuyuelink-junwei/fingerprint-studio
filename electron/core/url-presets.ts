@@ -22,6 +22,8 @@ export const DEFAULT_START_URL = 'https://ippure.com';
 export const URL_PRESETS: UrlPreset[] = [
   // ---- 常用 ----
   { id: 'kernoq-blog', label: 'KernoQ 博客', url: 'https://blog.kernoq.top', group: '常用' },
+  { id: 'google-account', label: 'Google 账号', url: 'https://accounts.google.com', group: '常用' },
+  { id: 'chrome-webstore', label: 'Chrome 应用商店', url: 'https://chromewebstore.google.com', group: '常用' },
   { id: 'gmail', label: 'Gmail', url: 'https://mail.google.com', group: '常用' },
   { id: 'cloudflare', label: 'Cloudflare', url: 'https://dash.cloudflare.com', group: '常用' },
   { id: 'muse', label: 'Muse', url: 'https://muse.ai', group: '常用' },
@@ -67,6 +69,7 @@ export const URL_PRESETS: UrlPreset[] = [
   // ---- 工具 ----
   { id: 'google', label: 'Google', url: 'https://www.google.com', group: '工具' },
   { id: 'ippure', label: 'IPPure 纯净度', url: DEFAULT_START_URL, group: '工具' },
+  { id: 'extensions', label: '扩展管理页', url: 'chrome://extensions', group: '工具' },
   { id: 'bing', label: 'Bing', url: 'https://www.bing.com', group: '工具' },
   { id: 'baidu', label: '百度', url: 'https://www.baidu.com', group: '工具' },
   { id: 'github', label: 'GitHub', url: 'https://github.com', group: '工具' },
@@ -89,6 +92,8 @@ export function normalizeUrl(raw: string | undefined | null): string {
   const t = (raw ?? '').trim();
   if (!t) return '';
   if (t === 'about:blank') return t;
+  // 内核内置页面（chrome://extensions 等）原样返回
+  if (/^chrome:\/\//i.test(t)) return t;
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `https://${t}`;
   if (!/^(https?|about|chrome):/i.test(withScheme)) return '';
   try {
@@ -104,6 +109,8 @@ export function isValidStartUrl(raw: string | undefined | null): boolean {
   const t = (raw ?? '').trim();
   if (!t) return false;
   if (t === 'about:blank') return true;
+  // 允许打开内核内置页面（如 chrome://extensions、chrome://settings）
+  if (/^chrome:\/\/[a-z0-9._/-]+$/i.test(t)) return true;
   return /^https?:\/\/[^\s]+$/i.test(t) && normalizeUrl(t) !== '';
 }
 

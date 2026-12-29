@@ -41,6 +41,7 @@ entirely through command-line flags.
   (`dns_over_https.mode=secure`) before launch; system DNS and hosts are untouched.
 - **Restart**: restart a running environment with one click (close → wait for exit → start again), keeping cookies and
   data while re-applying proxy, DNS and WebRTC settings.
+- **Manually loaded extensions**: Settings → Extensions lets you add unpacked extension folders (manifest.json at the root); every environment passes them via `--load-extension` at launch. Presets include Google Account, Chrome Web Store and `chrome://extensions`. Note: the kernel is based on ungoogled Chromium — **Chrome Web Store one-click install is not available** and Chrome built-in sync is unavailable, but **Google website sign-in works** (cookies isolated per environment).
 - **Multiple start URLs (presets + custom)**: when creating or editing an environment you can pick several predefined
   sites (the KernoQ blog, shopping sites such as Taobao / JD / Amazon, streaming sites such as YouTube / Netflix /
   Bilibili / iQiyi, music services such as Spotify / NetEase Cloud Music / QQ Music, AI sites such as ChatGPT / Claude /

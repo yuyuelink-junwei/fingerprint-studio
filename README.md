@@ -21,6 +21,7 @@
 - **自定义 DNS（DoH）与 DNS 黑洞防护**：每个环境可选择「自动（默认）」或 DNS-over-HTTPS，内置阿里 / 腾讯 DNSPod / 360 / Google / Cloudflare / OpenDNS / AdGuard 预设，也可填写任意 `https://` 模板；启动前写入该环境 user-data-dir 的 `Local State`（`dns_over_https.mode=secure`），不改系统 DNS / hosts。
   自动模式会在拉起内核前解析一个不存在的随机域名：若系统 DNS 返回了地址（VPN / 透明代理的 fake-ip），说明浏览器的域名查询根本没有出网（检测站会读到 `resolver_count=0`），此时自动改用 DoH 解析，让查询真正经 HTTPS 发往公共解析器。
 - **环境重启**：运行中的环境可一键重启（关闭旧进程 → 等待退出 → 重新拉起），保留 Cookie 与数据并重新应用代理、DNS、WebRTC 设置。
+- **手动加载扩展程序**：设置 → 扩展程序，添加解压后的扩展目录（根目录含 `manifest.json`），所有环境启动时以 `--load-extension` 加载；预定义 URL 新增 Google 账号、Chrome 应用商店、`chrome://extensions`。注意：内核基于 ungoogled Chromium，**Chrome 应用商店不能在线安装扩展**、Chrome 内置同步不可用，但 **Google 网页登录可用**（Cookie 按环境隔离）。
 - **多启动 URL（预定义 + 自定义）**：新建 / 编辑环境时可点选多个预定义站点（KernoQ 博客、淘宝 / 京东 / Amazon 等购物站，YouTube / Netflix / B站 / 爱奇艺等影视站，Spotify / 网易云 / QQ 音乐等音乐站，ChatGPT / Claude / Gemini 等 AI 站点，Gmail / Cloudflare 等常用站），也可手动添加任意地址；启动时按顺序打开为多个标签页（WebRTC 禁用模式下同样支持）。
 - **本地代理认证转发**：内核的 `--proxy-server` 不支持带账号密码的代理，因此启动器为每个运行环境在 `127.0.0.1` 随机端口起一个本地转发代理，由它向上游注入 HTTP Basic / SOCKS5 认证；**上游认证失败直接返回 502 并阻止启动，绝不回退直连**。
 - **安全与隐私**：代理密码用 Windows DPAPI 加密存库（不可用时降级 AES-256-GCM）；日志统一脱敏（密码 / Cookie / Authorization 一律替换为 `***`）；本地监听只绑定 `127.0.0.1`；渲染层 `contextIsolation` + CSP 白名单。
@@ -85,7 +86,7 @@
 pnpm install                       # 安装依赖（含 electron、esbuild）
 pnpm dev                           # 开发模式（Vite 热更新 + Electron）
 pnpm typecheck                     # 类型检查
-node scripts/selftest.mjs          # 核心逻辑自测（32 项）
+node scripts/selftest.mjs          # 核心逻辑自测（34 项）
 node scripts/e2e-launch.mjs        # 真机拉起内核的端到端测试（headless）
 node scripts/e2e-multi.mjs 6       # 并发 6 个环境隔离测试
 node scripts/e2e-features.mjs      # 重启 / WebRTC 禁用 / 自定义 DNS 端到端测试
@@ -129,7 +130,7 @@ fingerprint-studio/
 
 | 命令 | 内容 | 最近一次结果 |
 | --- | --- | --- |
-| `node scripts/selftest.mjs` | 指纹随机/可复现/锁定/语言时区配对、参数组装、矛盾检测、脱敏、SQLite、DPAPI、HTTP 与 SOCKS5 认证转发、错误密码阻断、内核默认版本与迁移、WebRTC 禁用参数、DoH 校验与 Local State 写入、UA 版本对齐与迁移、DNS 自动 DoH 决策 | 32/32 通过 |
+| `node scripts/selftest.mjs` | 指纹随机/可复现/锁定/语言时区配对、参数组装、矛盾检测、脱敏、SQLite、DPAPI、HTTP 与 SOCKS5 认证转发、错误密码阻断、内核默认版本与迁移、WebRTC 禁用参数、DoH 校验与 Local State 写入、UA 版本对齐与迁移、DNS 自动 DoH 决策 | 34/34 通过 |
 | `node scripts/e2e-launch.mjs` | 真实拉起内核、独立数据目录落盘、关闭后状态归零 | 通过 |
 | `node scripts/e2e-multi.mjs 6` | 并发 6 个环境、目录互不相同、全部可关闭 | 6/6 通过 |
 | `node scripts/e2e-features.mjs` | WebRTC 禁用注入（页面脚本看到 `NotSupportedError`）、DoH 写入 Local State、重启（PID 变化且存活） | 9/9 通过 |

@@ -14,6 +14,7 @@ export function defaultSettings(dataDir: string): AppSettings {
     autoRandomOnCreate: true,
     autoGeoMatch: false,
     minimizeToTray: false,
+    extensionDirs: [],
     updatedAt: Date.now(),
   };
 }

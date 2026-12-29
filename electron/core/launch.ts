@@ -1,6 +1,6 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { DocStore } from './db';
 import type { Logger } from './logger';
 import type { AppPaths } from './paths';
@@ -30,6 +30,40 @@ export interface LaunchOutcome {
   state?: RuntimeEntry;
   error?: string;
   warnings?: string[];
+}
+
+/** 扩展目录是否可用：存在、是文件夹，且根目录有 manifest.json */
+export function isValidExtensionDir(dir: string): boolean {
+  try {
+    if (!dir || !dir.trim()) return false;
+    if (!existsSync(dir)) return false;
+    if (!existsSync(join(dir, 'manifest.json'))) return false;
+    const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { name?: string; version?: string };
+    return typeof m.name === 'string' && m.name.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** 启动时只传有效目录（目录被删/改坏时忽略，不影响启动） */
+export function validExtensionDirs(list: string[] | undefined): string[] {
+  const out: string[] = [];
+  for (const d of list ?? []) {
+    const t = (d ?? '').trim();
+    if (t && isValidExtensionDir(t) && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+
+/** 读取扩展名称/版本（用于界面展示）；读取失败返回 null */
+export function readExtensionInfo(dir: string): { dir: string; name: string; version: string } | null {
+  try {
+    const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { name?: string; version?: string };
+    if (typeof m.name !== 'string' || !m.name) return null;
+    return { dir, name: m.name, version: typeof m.version === 'string' ? m.version : '' };
+  } catch {
+    return null;
+  }
 }
 
 export type LauncherEvent =
@@ -155,7 +189,11 @@ export class Launcher {
       fileName: '',
       supportsGpuVendorArgs: false,
       supportsDisableSpoofing: true,
-    }, { proxyPort: profile.proxyId ? proxyPort : null, userDataDir });
+    }, {
+      proxyPort: profile.proxyId ? proxyPort : null,
+      userDataDir,
+      extensionDirs: validExtensionDirs(settings.extensionDirs),
+    });
 
     // WebRTC 禁用需要 stdio 管道（fd 3/4）承载 CDP 通信；其余模式保持精简的 stdout/stderr 管道
     const webrtcDisabled = profile.webrtcMode === 'disabled';
