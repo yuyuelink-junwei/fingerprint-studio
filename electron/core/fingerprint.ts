@@ -3,6 +3,7 @@ import { LOCKABLE_FIELDS, SPOOFING_KEYS } from './types';
 import { brandVersionFor, brandVersionMajor, localeForLang, localeForTimezone, osTemplate, OS_TEMPLATES, weightedPick, createRng, type LocaleTemplate } from './templates';
 import { clampInt, pick, randomSeed, stepInt, uuid } from './util';
 import { DEFAULT_DOH_TEMPLATE, isValidDohTemplate } from './dns-templates';
+import { dedupeUrls, isValidStartUrl, MAX_START_URLS } from './url-presets';
 
 export type IssueLevel = 'error' | 'warn';
 
@@ -117,10 +118,20 @@ export function emptyProfile(name: string): Profile {
     spoofing: { ...DEFAULT_SPOOFING },
     locks: {},
     windowSize: { width: 1600, height: 837 },
+    startUrls: [],
     startUrl: 'about:blank',
     extraArgs: '',
     lastLaunchedAt: null,
   };
+}
+
+/**
+ * 该环境启动时要打开的 URL 列表（有序）。
+ * 兼容只有 startUrl 的旧数据；列表为空时回退到 about:blank。
+ */
+export function resolveStartUrls(p: Pick<Profile, 'startUrl' | 'startUrls'>): string[] {
+  const list = dedupeUrls(Array.isArray(p.startUrls) && p.startUrls.length ? p.startUrls : [p.startUrl]);
+  return list.length ? list : ['about:blank'];
 }
 
 /**
@@ -389,6 +400,15 @@ export function validateProfile(p: Profile, kernel: KernelRelease): Issue[] {
   }
   if (!p.acceptLang) push('warn', 'acceptLang', 'accept-lang 为空，将退化为内核默认值');
 
+  const urls = resolveStartUrls(p);
+  const badUrls = urls.filter((u) => !isValidStartUrl(u));
+  if (badUrls.length) {
+    push('error', 'startUrls', `启动 URL 不是合法地址：${badUrls.join('、')}（需 http(s):// 开头，或 about:blank）`);
+  }
+  if (Array.isArray(p.startUrls) && p.startUrls.length > MAX_START_URLS) {
+    push('warn', 'startUrls', `启动 URL 超过 ${MAX_START_URLS} 个，超出的部分不会打开`);
+  }
+
   if (p.os === 'windows' && p.osVersion === '6.1.7601' && kernel.major >= 110) {
     push('error', 'osVersion', `内核 ${kernel.major} 起已不支持 Windows 7，该组合无法启动或会暴露矛盾`);
   }
@@ -483,6 +503,12 @@ export function buildArgPreview(p: Profile, kernel: KernelRelease, proxyPort: nu
     }
   }
   out.push({ flag: '--window-size', value: `${p.windowSize.width},${p.windowSize.height}`, note: '窗口尺寸（不等于屏幕分辨率伪装）' });
+  const startUrls = resolveStartUrls(p);
+  out.push({
+    flag: '启动 URL',
+    value: startUrls.join('  '),
+    note: startUrls.length > 1 ? `共 ${startUrls.length} 个，按顺序作为多个标签页打开` : undefined,
+  });
   return out;
 }
 
@@ -537,9 +563,13 @@ export function buildChromiumArgs(
     .filter(Boolean);
   for (const e of extra) args.push(e.startsWith('-') ? e : `--${e}`);
 
-  // WebRTC 禁用模式先以 about:blank 启动，启动器注入脚本后再导航到真正的启动 URL，
-  // 避免首屏页面的脚本先于注入执行（普通模式直接使用启动 URL）。
-  args.push(p.webrtcMode === 'disabled' ? 'about:blank' : p.startUrl?.trim() || 'about:blank');
+  // WebRTC 禁用模式先以 about:blank 启动，启动器注入脚本后再逐个导航到启动 URL，
+  // 避免首屏页面的脚本先于注入执行；普通模式直接按顺序把多个 URL 作为多个标签页打开。
+  if (p.webrtcMode === 'disabled') {
+    args.push('about:blank');
+  } else {
+    for (const u of resolveStartUrls(p)) args.push(u);
+  }
   return args;
 }
 

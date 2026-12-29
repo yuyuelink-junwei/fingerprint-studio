@@ -54,7 +54,7 @@ function httpGetViaProxy(
           `GET ${url} HTTP/1.1`,
           `Host: ${u.host}`,
           'Accept: application/json',
-          'User-Agent: FingerprintStudio/1.0',
+          'User-Agent: KernoQ/1.0',
           'Connection: close',
           '',
           '',

@@ -50,10 +50,10 @@ export function App() {
       <div className="titlebar">
         <div className="brand">
           <div className="logo" />
-          <span>指纹浏览器工作台</span>
+          <span>KernoQ指纹浏览器</span>
         </div>
         <span className="sub" style={{ marginLeft: 8 }}>
-          Fingerprint Studio · 基于 fingerprint-chromium
+          KernoQ · 基于 fingerprint-chromium
         </span>
         <div className="spacer" />
         <div className="win-btns">
@@ -82,7 +82,6 @@ export function App() {
             </button>
           ))}
           <div className="sidebar-foot">
-            <div>首期支持 Windows 10/11 x64</div>
             <div>数据仅存本机，不上传</div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-﻿; 指纹浏览器工作台 —— 安装器自定义脚本
+﻿; KernoQ指纹浏览器 —— 安装器自定义脚本
 ; 需求（文档 4.5）：升级保留用户数据；卸载时询问是否删除数据。
 
 !macro customInit
@@ -20,7 +20,7 @@
     MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 \
       "是否同时删除全部用户数据？$\r$\n$\r$\n包含：环境指纹配置、各环境的 Cookie/缓存、已下载的内核。$\r$\n选择“否”将保留数据，便于以后重新安装继续使用。" \
       IDNO keepUserData
-    RMDir /r "$APPDATA\FingerprintStudio"
+    RMDir /r "$APPDATA\KernoQ"
     keepUserData:
   ${EndIf}
   DeleteRegKey HKCU "Software\FingerprintStudio"

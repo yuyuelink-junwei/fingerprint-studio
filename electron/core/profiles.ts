@@ -1,5 +1,6 @@
 import type { DocStore } from './db';
 import type { ImportBundle, Profile } from './types';
+import { dedupeUrls } from './url-presets';
 import { uuid } from './util';
 
 export type ImportStrategy = 'skip' | 'overwrite' | 'duplicate';
@@ -28,11 +29,14 @@ export class ProfileRepo {
 
   save(p: Profile): Profile {
     // 兼容旧数据：新字段缺失时补默认值
+    const urls = dedupeUrls(Array.isArray(p.startUrls) && p.startUrls.length ? p.startUrls : [p.startUrl]);
     const next: Profile = {
       ...p,
       webrtcMode: p.webrtcMode ?? 'proxy-only',
       dnsMode: p.dnsMode === 'doh' ? 'doh' : 'auto',
       dnsTemplate: typeof p.dnsTemplate === 'string' ? p.dnsTemplate : '',
+      startUrls: urls,
+      startUrl: urls[0] ?? 'about:blank',
       updatedAt: Date.now(),
     };
     this.store.put('profiles', next);
@@ -135,6 +139,7 @@ export class ProfileRepo {
         note: incoming.note ?? '',
         group: incoming.group ?? '',
         extraArgs: incoming.extraArgs ?? '',
+        startUrls: dedupeUrls(Array.isArray(incoming.startUrls) && incoming.startUrls.length ? incoming.startUrls : [incoming.startUrl]),
         startUrl: incoming.startUrl ?? 'about:blank',
         webrtcMode: incoming.webrtcMode ?? 'proxy-only',
         dnsMode: incoming.dnsMode === 'doh' ? 'doh' : 'auto',

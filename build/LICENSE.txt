@@ -1,4 +1,4 @@
-指纹浏览器工作台（Fingerprint Studio）— 安装许可说明
+KernoQ指纹浏览器（KernoQ）— 安装许可说明
 
 一、本软件包含的组件
 
@@ -28,9 +28,9 @@
 
 三、安装行为说明
 
-1. 安装过程中会在注册表 HKCU\Software\FingerprintStudio 写入安装路径，仅用于升级与卸载识别。
+1. 安装过程中会在注册表 HKCU\Software\KernoQ 写入安装路径，仅用于升级与卸载识别。
 
-2. 卸载时会询问是否删除用户数据（%APPDATA%\FingerprintStudio，若你在设置里改过数据目录则为该目录）。
+2. 卸载时会询问是否删除用户数据（%APPDATA%\KernoQ，若你在设置里改过数据目录则为该目录）。
    默认保留。
 
 继续安装即表示你已阅读并同意上述说明。

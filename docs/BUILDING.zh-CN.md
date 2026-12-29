@@ -2,7 +2,7 @@
 
 [English](BUILDING.en.md) | **简体中文**
 
-本文说明如何从源码构建「指纹浏览器工作台（Fingerprint Studio）」的 Windows 安装包，以及如何运行自测。
+本文说明如何从源码构建「KernoQ指纹浏览器（KernoQ）」的 Windows 安装包，以及如何运行自测。
 
 ## 1. 环境要求
 
@@ -118,9 +118,9 @@ electron-builder --win nsis
 
 | 文件 | 说明 |
 | --- | --- |
-| `FingerprintStudio-Setup-1.2.0-x64.exe` | NSIS 单文件安装包（内置内核 158，约 280 MB） |
-| `FingerprintStudio-Setup-1.2.0-x64.exe.blockmap` | 增量更新块映射（electron-builder 自动生成） |
-| `win-unpacked\FingerprintStudio.exe` | 免安装目录版（约 790 MB） |
+| `KernoQ-Setup-1.3.0-x64.exe` | NSIS 单文件安装包（内置内核 158，约 280 MB） |
+| `KernoQ-Setup-1.3.0-x64.exe.blockmap` | 增量更新块映射（electron-builder 自动生成） |
+| `win-unpacked\KernoQ.exe` | 免安装目录版（约 790 MB） |
 
 只打目录版：`pnpm build:dir`。
 
@@ -149,18 +149,18 @@ electron-builder --win nsis
 ### 7.4 修改版本号
 
 编辑 `package.json` 的 `version` 字段（例如 `1.0.1`），重新执行 `pnpm build:installer`，安装包文件名会自动变为
-`FingerprintStudio-Setup-1.0.1-x64.exe`（见 `build.win.artifactName`）。
+`KernoQ-Setup-1.3.0-x64.exe`（见 `build.win.artifactName`）。
 
 ## 8. 发布到 GitHub Releases
 
 ```powershell
 git tag v1.2.0
 git push origin main --tags
-gh release create v1.2.0 release/FingerprintStudio-Setup-1.2.0-x64.exe `
+gh release create v1.3.0 release/KernoQ-Setup-1.3.0-x64.exe `
   --title "Fingerprint Studio v1.2.0" --notes-file docs/release-notes-v1.2.0.md
 ```
 
-建议同时上传校验文件 `FingerprintStudio-Setup-1.2.0-x64.exe.sha256` 与免安装 zip（`portable`）；GitHub Release 单资产上限 2 GB，安装包约 280 MB 可直接上传。
+建议同时上传校验文件 `KernoQ-Setup-1.3.0-x64.exe.sha256` 与免安装 zip（`portable`）；GitHub Release 单资产上限 2 GB，安装包约 280 MB 可直接上传。
 GitHub Release 单个资产上限 2 GB，本安装包约 264 MB 可直接上传。
 
 ## 9. 常见问题（Troubleshooting）
@@ -183,7 +183,7 @@ GitHub Release 单个资产上限 2 GB，本安装包约 264 MB 可直接上传�
 - [ ] `node scripts/selftest.mjs` 18/18 通过
 - [ ] `node scripts/e2e-launch.mjs` 通过（需要 `build/kernel/<version>/chrome.exe`）
 - [ ] `pnpm build:installer` 成功，`release/` 下生成新安装包
-- [ ] 运行 `FP_SMOKE=1 release\win-unpacked\FingerprintStudio.exe` 通过（退出码 0）
+- [ ] 运行 `FP_SMOKE=1 release\win-unpacked\KernoQ.exe` 通过（退出码 0）
 - [ ] 更新 `CHANGELOG.md` 与 `docs/release-notes-vX.Y.Z.md`
 - [ ] 确认默认内核不是已弃用的 150.0.7871.186（该版本 Canvas 回读会崩溃，表现为 Crashpad_NotConnectedToHandler）
-- [ ] 计算并发布 `*.sha256`（`Get-FileHash release\FingerprintStudio-Setup-1.2.0-x64.exe -Algorithm SHA256`）
+- [ ] 计算并发布 `*.sha256`（`Get-FileHash release\KernoQ-Setup-1.3.0-x64.exe -Algorithm SHA256`）

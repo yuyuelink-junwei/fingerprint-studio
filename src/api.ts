@@ -37,7 +37,7 @@ interface FpBridge {
   profiles: {
     list(keyword?: string): Promise<ProfileListResult>;
     get(id: string): Promise<Profile>;
-    create(input: { name?: string; group?: string; proxyId?: string | null }): Promise<Profile>;
+    create(input: { name?: string; group?: string; proxyId?: string | null; startUrls?: string[] }): Promise<Profile>;
     update(id: string, patch: Partial<Profile>): Promise<{ profile: Profile; issues: Issue[] }>;
     setLock(id: string, field: string, locked: boolean): Promise<Profile>;
     randomize(id: string, opts?: { fields?: ProfileField[]; seed?: number }): Promise<{ profile: Profile; issues: Issue[] }>;
@@ -50,6 +50,7 @@ interface FpBridge {
       group?: string;
       proxyIds?: string[];
       startIndex?: number;
+      startUrls?: string[];
     }): Promise<Profile[]>;
     exportBundle(ids?: string[]): Promise<{ path: string; count: number } | null>;
     importBundle(strategy?: 'skip' | 'overwrite' | 'duplicate'): Promise<{ imported: number; skipped: number; renamed: number } | null>;
@@ -132,15 +133,22 @@ export const api = {
   profiles: {
     list: (keyword?: string) => bridge().profiles.list(keyword),
     get: (id: string) => bridge().profiles.get(id),
-    create: (input: { name?: string; group?: string; proxyId?: string | null }) => bridge().profiles.create(input),
+    create: (input: { name?: string; group?: string; proxyId?: string | null; startUrls?: string[] }) =>
+      bridge().profiles.create(input),
     update: (id: string, patch: Partial<Profile>) => bridge().profiles.update(id, patch),
     setLock: (id: string, field: string, locked: boolean) => bridge().profiles.setLock(id, field, locked),
     randomize: (id: string, opts?: { fields?: ProfileField[]; seed?: number }) => bridge().profiles.randomize(id, opts),
     preview: (id: string) => bridge().profiles.preview(id),
     delete: (id: string, opts?: { wipeData?: boolean }) => bridge().profiles.delete(id, opts),
     duplicate: (id: string) => bridge().profiles.duplicate(id),
-    batchCreate: (input: { count: number; prefix?: string; group?: string; proxyIds?: string[]; startIndex?: number }) =>
-      bridge().profiles.batchCreate(input),
+    batchCreate: (input: {
+      count: number;
+      prefix?: string;
+      group?: string;
+      proxyIds?: string[];
+      startIndex?: number;
+      startUrls?: string[];
+    }) => bridge().profiles.batchCreate(input),
     exportBundle: (ids?: string[]) => bridge().profiles.exportBundle(ids),
     importBundle: (strategy?: 'skip' | 'overwrite' | 'duplicate') => bridge().profiles.importBundle(strategy),
     openDataDir: (id: string) => bridge().profiles.openDataDir(id),

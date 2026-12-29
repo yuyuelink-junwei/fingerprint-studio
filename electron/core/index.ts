@@ -12,6 +12,7 @@ export * from './profiles';
 export * from './proxies';
 export * from './dns-templates';
 export * from './dns';
+export * from './url-presets';
 export * from './webrtc-guard';
 export * as fp from './fingerprint';
 export * as runtime from './launch';

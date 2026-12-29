@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, errorText } from '../api';
 import type { AppInfo, AppSettings, KernelCatalogResult, KernelProgress } from '../types';
 import { Badge, Field, ProgressBar } from '../ui';
+import donationQr from '../assets/donation-qr.jpg';
 
 interface Props {
   toast: (kind: 'ok' | 'err' | 'info', text: string) => void;
@@ -351,6 +352,38 @@ export function Settings({ toast }: Props) {
         <div className="field-hint" style={{ marginTop: 10, lineHeight: 1.8 }}>
           本项目基于 fingerprint-chromium（BSD-3-Clause）与其上游 Ungoogled Chromium 分发，二进制与源码的版权归原作者所有，
           分发时须保留版权与许可声明，详见随包附带的 THIRD-PARTY-LICENSES.md。原作者不提供技术支持。
+        </div>
+        <div className="field-hint" style={{ marginTop: 6, lineHeight: 1.8 }}>
+          数据仅存本机：环境配置、代理信息与浏览器数据都保存在上面的数据目录，不会上传到任何服务器。
+        </div>
+      </div>
+
+      {/* ----------------------------------------------------------- donate */}
+      <div className="panel">
+        <h2>打赏作者</h2>
+        <div className="field-hint" style={{ marginBottom: 10, lineHeight: 1.8 }}>
+          如果这个工具帮你节省了时间，欢迎扫码请作者喝杯咖啡。打赏完全自愿，不影响任何功能。
+        </div>
+        <div className="row-inline" style={{ alignItems: 'flex-start', gap: 16 }}>
+          <img
+            src={donationQr}
+            alt="打赏二维码"
+            style={{
+              width: 200,
+              height: 200,
+              objectFit: 'contain',
+              borderRadius: 10,
+              background: '#fff',
+              padding: 8,
+              border: '1px solid var(--border, #3333)',
+            }}
+          />
+          <div className="field-hint" style={{ lineHeight: 1.9 }}>
+            <div>微信 / 支付宝扫码打赏</div>
+            <div className="mono" style={{ fontSize: 12, opacity: 0.8 }}>
+              KernoQ 指纹浏览器 · 感谢支持
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -191,7 +191,7 @@ async function downloadFile(
   dest: string,
   onProgress: (received: number, total: number) => void,
 ): Promise<void> {
-  const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'FingerprintStudio/1.0' } });
+  const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'KernoQ/1.0' } });
   if (!res.ok || !res.body) throw new Error(`下载失败：HTTP ${res.status}`);
   const total = Number(res.headers.get('content-length') ?? 0);
   const fileStream = createWriteStream(dest);

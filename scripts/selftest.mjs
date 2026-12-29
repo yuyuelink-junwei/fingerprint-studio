@@ -586,6 +586,41 @@ await checkAsync('DNS：doh 模式校验模板并回退默认，auto 模式按 f
   }
 });
 
+console.log('\n[10] 预定义 / 自定义启动 URL（多选）');
+check('预设表覆盖 Kernoq 博客、购物、影视、音乐、AI 平台', () => {
+  const urls = core.URL_PRESETS.map((p) => p.url);
+  assert(urls.includes('https://blog.kernoq.top'), '缺少 Kernoq 博客');
+  for (const must of ['https://mail.google.com', 'https://dash.cloudflare.com', 'https://muse.ai', 'https://chatgpt.com', 'https://claude.ai', 'https://gemini.google.com']) {
+    assert(urls.includes(must), '缺少预设 ' + must);
+  }
+  for (const g of ['购物', '影视', '音乐']) {
+    assert(core.URL_PRESETS.filter((p) => p.group === g).length >= 3, `「${g}」分组预设过少`);
+  }
+  assert(new Set(core.URL_PRESETS.map((p) => p.id)).size === core.URL_PRESETS.length, '预设 id 重复');
+  assert(core.URL_PRESETS.every((p) => core.isValidStartUrl(p.url)), '存在非法预设 URL');
+});
+check('URL 规整 / 校验 / 去重', () => {
+  assert(core.normalizeUrl('blog.kernoq.top') === 'https://blog.kernoq.top/', '缺协议应补 https://');
+  assert(core.normalizeUrl('about:blank') === 'about:blank', 'about:blank 应原样保留');
+  assert(core.normalizeUrl('javascript:alert(1)') === '', '非 http(s) 协议应被拒绝');
+  assert(core.normalizeUrl('') === '', '空串应返回空串');
+  assert(core.isValidStartUrl('https://example.com') === true && core.isValidStartUrl('ftp://x') === false, 'isValidStartUrl 判断不对');
+  const deduped = core.dedupeUrls(['https://a.com', 'https://a.com', '', 'https://b.com']);
+  assert(deduped.length === 2 && deduped[0] === 'https://a.com' && deduped[1] === 'https://b.com', '去重保序不对');
+});
+check('多 URL：普通模式按顺序作为多个标签参数；WebRTC 禁用模式仍以 about:blank 起步', () => {
+  const rel = core.defaultRelease();
+  const { profile } = fp.createProfile({ name: 'multi-url', kernel: rel, geoMatch: false });
+  const urls = ['https://blog.kernoq.top', 'https://chatgpt.com', 'https://claude.ai'];
+  const args = fp.buildChromiumArgs({ ...profile, startUrls: urls, startUrl: urls[0] }, rel, {});
+  assert(args.slice(-3).join('|') === urls.join('|'), '多个 URL 未按顺序追加：' + args.slice(-3).join('|'));
+  const disabled = fp.buildChromiumArgs({ ...profile, startUrls: urls, startUrl: urls[0], webrtcMode: 'disabled' }, rel, {});
+  assert(disabled[disabled.length - 1] === 'about:blank', '禁用模式仍应以 about:blank 起步');
+  assert(!disabled.some((a) => urls.includes(a)), '禁用模式不应把 URL 直接放命令行');
+  const issues = fp.validateProfile({ ...profile, startUrls: ['https://ok.com', 'javascript:alert(1)'], startUrl: 'https://ok.com' }, rel);
+  assert(issues.some((i) => i.field === 'startUrls' && i.level === 'error'), '非法启动 URL 应报 error');
+});
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 if (fail) {
   for (const f of failures) console.error(` - ${f.name}: ${f.message}`);

@@ -1,4 +1,4 @@
-# 指纹浏览器工作台（Fingerprint Studio）
+# KernoQ指纹浏览器（KernoQ）
 
 **简体中文** | [English](README.en.md)
 
@@ -21,10 +21,12 @@
 - **自定义 DNS（DoH）与 DNS 黑洞防护**：每个环境可选择「自动（默认）」或 DNS-over-HTTPS，内置阿里 / 腾讯 DNSPod / 360 / Google / Cloudflare / OpenDNS / AdGuard 预设，也可填写任意 `https://` 模板；启动前写入该环境 user-data-dir 的 `Local State`（`dns_over_https.mode=secure`），不改系统 DNS / hosts。
   自动模式会在拉起内核前解析一个不存在的随机域名：若系统 DNS 返回了地址（VPN / 透明代理的 fake-ip），说明浏览器的域名查询根本没有出网（检测站会读到 `resolver_count=0`），此时自动改用 DoH 解析，让查询真正经 HTTPS 发往公共解析器。
 - **环境重启**：运行中的环境可一键重启（关闭旧进程 → 等待退出 → 重新拉起），保留 Cookie 与数据并重新应用代理、DNS、WebRTC 设置。
+- **多启动 URL（预定义 + 自定义）**：新建 / 编辑环境时可点选多个预定义站点（KernoQ 博客、淘宝 / 京东 / Amazon 等购物站，YouTube / Netflix / B站 / 爱奇艺等影视站，Spotify / 网易云 / QQ 音乐等音乐站，ChatGPT / Claude / Gemini 等 AI 站点，Gmail / Cloudflare 等常用站），也可手动添加任意地址；启动时按顺序打开为多个标签页（WebRTC 禁用模式下同样支持）。
 - **本地代理认证转发**：内核的 `--proxy-server` 不支持带账号密码的代理，因此启动器为每个运行环境在 `127.0.0.1` 随机端口起一个本地转发代理，由它向上游注入 HTTP Basic / SOCKS5 认证；**上游认证失败直接返回 502 并阻止启动，绝不回退直连**。
-- **安全**：代理密码用 Windows DPAPI 加密存库（不可用时降级 AES-256-GCM）；日志统一脱敏（密码 / Cookie / Authorization 一律替换为 `***`）；本地监听只绑定 `127.0.0.1`；渲染层 `contextIsolation` + CSP 白名单。
+- **安全与隐私**：代理密码用 Windows DPAPI 加密存库（不可用时降级 AES-256-GCM）；日志统一脱敏（密码 / Cookie / Authorization 一律替换为 `***`）；本地监听只绑定 `127.0.0.1`；渲染层 `contextIsolation` + CSP 白名单；**数据仅存本机，不上传到任何服务器**。
 - **内核管理**：多版本清单、带进度下载、强制 SHA-256 校验、原子解压、多版本并存可随时回退、支持指定自定义内核 exe。
 - **一键安装**：NSIS 单文件安装包已内置内核，安装目录可选、创建桌面快捷方式、升级保留数据、卸载询问是否删除用户数据。
+- **品牌**：图标与品牌资源取自 [kernoq-brand](https://github.com/yuyuelink-junwei/kernoq-brand) 仓库；设置页内可扫码打赏作者（完全自愿）。
 - **界面全中文**，并内置开源字体 [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC)（SIL OFL 1.1），不依赖目标机器是否装有中文字体。
 
 ## 下载与安装
@@ -33,17 +35,17 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `FingerprintStudio-Setup-1.2.0-x64.exe` | 单文件安装包（启动器 + 内置内核 158.0.8127.107） |
-| `FingerprintStudio-Setup-1.2.0-x64.exe.sha256` | 安装包 SHA-256 校验值 |
-| `FingerprintStudio-1.2.0-x64-portable.zip` | 免安装版压缩包 |
+| `KernoQ-Setup-1.3.0-x64.exe` | 单文件安装包（启动器 + 内置内核 158.0.8127.107） |
+| `KernoQ-Setup-1.3.0-x64.exe.sha256` | 安装包 SHA-256 校验值 |
+| `KernoQ-1.3.0-x64-portable.zip` | 免安装版压缩包 |
 
 要求：Windows 10 / 11 x64。
 
 1. 下载安装包到本地磁盘后双击运行（**不要从网络共享目录直接运行**，Windows 会拒绝执行）。
 2. 安装包**未做代码签名**（无证书），SmartScreen 提示「未知发布者」时选「更多信息 → 仍要运行」。
-3. 安装完成后桌面/开始菜单出现「指纹浏览器工作台」快捷方式，启动即可；内核已内置，无需联网下载。
+3. 安装完成后桌面/开始菜单出现「KernoQ指纹浏览器」快捷方式，启动即可；内核已内置，无需联网下载。
 
-> 也可下载 `FingerprintStudio-1.2.0-x64-portable.zip`（免安装版，解压后运行 `FingerprintStudio.exe`）。
+> 也可下载 `KernoQ-1.3.0-x64-portable.zip`（免安装版，解压后运行 `FingerprintStudio.exe`）。
 
 升级安装会保留 `%APPDATA%\FingerprintStudio` 下的环境配置与浏览器数据；卸载时会弹窗询问是否同时删除用户数据。
 
@@ -73,6 +75,7 @@
 | 自定义 DNS | 写入 `user-data-dir\Local State` 的 `dns_over_https` | `{mode:"secure", templates:"https://…/dns-query"}`；自动模式下探测到 fake-ip 才启用 DoH，否则 `mode:"off"` |
 | 伪装开关 | `--disable-spoofing=font,audio,canvas,clientrects,gpu` | 内核 144+ 支持；142 及以下退化 |
 | 窗口 | `--window-size=W,H` | 窗口尺寸，**不是**屏幕分辨率伪装 |
+| 启动 URL | 位置参数（可多个） | 按顺序作为多个标签页打开；WebRTC 禁用模式改用 CDP 导航 + `Target.createTarget` |
 
 ## 从源码构建
 
@@ -82,12 +85,13 @@
 pnpm install                       # 安装依赖（含 electron、esbuild）
 pnpm dev                           # 开发模式（Vite 热更新 + Electron）
 pnpm typecheck                     # 类型检查
-node scripts/selftest.mjs          # 核心逻辑自测（29 项）
+node scripts/selftest.mjs          # 核心逻辑自测（32 项）
 node scripts/e2e-launch.mjs        # 真机拉起内核的端到端测试（headless）
 node scripts/e2e-multi.mjs 6       # 并发 6 个环境隔离测试
 node scripts/e2e-features.mjs      # 重启 / WebRTC 禁用 / 自定义 DNS 端到端测试
+node scripts/e2e-multiurl.mjs      # 多启动 URL → 多标签页（有界面）
 node scripts/download-kernel.mjs 158.0.8127.107   # 下载并校验内核到 build/kernel
-pnpm build:installer               # 生成 release/FingerprintStudio-Setup-1.2.0-x64.exe
+pnpm build:installer               # 生成 release/KernoQ-Setup-1.3.0-x64.exe
 ```
 
 详细的构建说明（含镜像、签名、常见问题）见 **[docs/BUILDING.zh-CN.md](docs/BUILDING.zh-CN.md)**（[English](docs/BUILDING.en.md)）。
@@ -125,10 +129,11 @@ fingerprint-studio/
 
 | 命令 | 内容 | 最近一次结果 |
 | --- | --- | --- |
-| `node scripts/selftest.mjs` | 指纹随机/可复现/锁定/语言时区配对、参数组装、矛盾检测、脱敏、SQLite、DPAPI、HTTP 与 SOCKS5 认证转发、错误密码阻断、内核默认版本与迁移、WebRTC 禁用参数、DoH 校验与 Local State 写入、UA 版本对齐与迁移、DNS 自动 DoH 决策 | 29/29 通过 |
+| `node scripts/selftest.mjs` | 指纹随机/可复现/锁定/语言时区配对、参数组装、矛盾检测、脱敏、SQLite、DPAPI、HTTP 与 SOCKS5 认证转发、错误密码阻断、内核默认版本与迁移、WebRTC 禁用参数、DoH 校验与 Local State 写入、UA 版本对齐与迁移、DNS 自动 DoH 决策 | 32/32 通过 |
 | `node scripts/e2e-launch.mjs` | 真实拉起内核、独立数据目录落盘、关闭后状态归零 | 通过 |
 | `node scripts/e2e-multi.mjs 6` | 并发 6 个环境、目录互不相同、全部可关闭 | 6/6 通过 |
 | `node scripts/e2e-features.mjs` | WebRTC 禁用注入（页面脚本看到 `NotSupportedError`）、DoH 写入 Local State、重启（PID 变化且存活） | 9/9 通过 |
+| `node scripts/e2e-multiurl.mjs` | 多启动 URL → 多标签页（普通模式与 WebRTC 禁用模式） | 2/2 通过 |
 | `FP_SMOKE=1 dist\main.cjs`（Electron） | 渲染层、preload 桥接、IPC、SQLite、内核路径解析、字体加载 | 通过 |
 
 详细记录见 [docs/验收记录.md](docs/验收记录.md)。
@@ -138,7 +143,7 @@ fingerprint-studio/
 1. **GPU 厂商/型号自定义**（P2）：Chrome 144+ 内核移除了 `--fingerprint-gpu-vendor` / `--fingerprint-gpu-renderer`，只能整体开关（`--disable-spoofing=gpu`）。要自定义需改内核补丁。
 2. **屏幕分辨率 / DPR / 地理位置**（P1）：内核无对应命令行参数，需 CDP 注入或内核补丁，本项目暂未实现。
 3. **内存 / 插件**：内核按内置逻辑处理，界面只展示不可改。
-4. **平台**：目前仅支持 Windows 10/11 x64。
+4. **数据仅存本机**：环境、代理与日志全部保存在本机数据目录，不上传到任何服务器。
 5. **内核源码**：158 的内核源码尚未公开；自行打补丁请选择 148 及更早的 tag。
 6. **不能保证不被识别**：指纹伪装只能提高一致性、降低被规则命中的概率。
 7. **自定义 DNS 仅支持 DoH**：Chromium 不支持把任意 UDP DNS 服务器地址作为命令行参数，本项目通过内核原生的安全 DNS（DNS-over-HTTPS）实现；已绑定代理时域名通常由代理端解析，此时 DNS 是否出网取决于上游代理。

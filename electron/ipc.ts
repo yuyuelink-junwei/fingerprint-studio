@@ -12,6 +12,7 @@ import { defaultSettings, saveSettings } from './core/settings';
 import { ALL_LANGS, ALL_TIMEZONES, LOCALES, OS_TEMPLATES } from './core/templates';
 import { LOCKABLE_FIELDS, SPOOFING_KEYS, type AppSettings, type Profile, type ProfileField } from './core/types';
 import { profileDataDir } from './core/paths';
+import { dedupeUrls } from './core/url-presets';
 
 const FP_FIELDS: ProfileField[] = [
   'seed',
@@ -155,7 +156,9 @@ export function registerIpc(ctx: AppContext): void {
     return p;
   });
 
-  ipcMain.handle('profiles:create', (_e, input: { name?: string; group?: string; proxyId?: string | null }) => {
+  ipcMain.handle(
+    'profiles:create',
+    (_e, input: { name?: string; group?: string; proxyId?: string | null; startUrls?: string[] }) => {
     const release = currentRelease(ctx);
     let localeHint;
     let geoMatch = ctx.settings.autoGeoMatch;
@@ -175,12 +178,14 @@ export function registerIpc(ctx: AppContext): void {
       ...profile,
       group: input.group ?? '',
       proxyId: input.proxyId ?? null,
+      startUrls: dedupeUrls(input.startUrls ?? []),
       // 与全局默认保持一致，否则“按出口匹配时区语言”在启动时不会生效
       geoMatch: ctx.settings.autoGeoMatch,
     });
     ctx.log.info('新建环境', { id: saved.id, name: saved.name, seed: saved.seed });
     return saved;
-  });
+    },
+  );
 
   ipcMain.handle('profiles:update', (_e, id: string, patch: Partial<Profile>) => {
     const existing = ctx.profiles.get(id);
@@ -274,7 +279,14 @@ export function registerIpc(ctx: AppContext): void {
     'profiles:batch-create',
     (
       _e,
-      input: { count: number; prefix?: string; group?: string; proxyIds?: string[]; startIndex?: number },
+      input: {
+        count: number;
+        prefix?: string;
+        group?: string;
+        proxyIds?: string[];
+        startIndex?: number;
+        startUrls?: string[];
+      },
     ) => {
       const count = Math.max(1, Math.min(200, Math.floor(Number(input.count) || 1)));
       const release = currentRelease(ctx);
@@ -300,6 +312,7 @@ export function registerIpc(ctx: AppContext): void {
             ...profile,
             group: input.group ?? '',
             proxyId,
+            startUrls: dedupeUrls(input.startUrls ?? []),
             geoMatch: ctx.settings.autoGeoMatch,
           }),
         );

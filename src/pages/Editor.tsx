@@ -4,6 +4,7 @@ import type { Issue, KernelCatalogResult, MetaResult, PreviewResult, Profile, Pr
 import { Badge, Field, ProgressBar } from '../ui';
 import { DEFAULT_DOH_TEMPLATE, DOH_PRESETS } from '../../electron/core/dns-templates';
 import { UA_VERSION_CEILING } from '../../electron/core/fingerprint';
+import { UrlPicker } from '../components/UrlPicker';
 
 interface Props {
   id: string;
@@ -231,10 +232,19 @@ export function Editor({ id, meta, toast, onBack }: Props) {
               <Field label="备注" hint="仅本地保存，不影响指纹">
                 <textarea className="textarea" value={profile.note} onChange={(e) => patch('note', e.target.value)} />
               </Field>
+
+              <div style={{ marginTop: 14 }}>
+                <UrlPicker
+                  value={profile.startUrls ?? (profile.startUrl ? [profile.startUrl] : [])}
+                  onChange={(next) => {
+                    // startUrl 是兼容字段，始终镜像第一项
+                    patch('startUrls', next, true);
+                    patch('startUrl', next[0] ?? 'about:blank', true);
+                  }}
+                />
+              </div>
+
               <div className="grid-3" style={{ marginTop: 12 }}>
-                <Field label="启动 URL">
-                  <input className="input" value={profile.startUrl} onChange={(e) => patch('startUrl', e.target.value)} />
-                </Field>
                 <Field label="窗口宽度" hint="窗口尺寸，不是屏幕分辨率伪装">
                   <input
                     className="input"

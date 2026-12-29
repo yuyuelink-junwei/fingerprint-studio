@@ -1,5 +1,5 @@
 import { app, BrowserWindow, Menu, shell } from 'electron';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AppContext } from './context';
@@ -14,7 +14,28 @@ import { Launcher } from './core/launch';
 import type { AppSettings } from './core/types';
 import { registerIpc } from './ipc';
 
-app.setName('FingerprintStudio');
+/** 显示名（安装包/快捷方式/窗口标题）；exe 与安装目录保持 ASCII 名 KernoQ，避免非 ASCII 路径问题 */
+const APP_DISPLAY_NAME = 'KernoQ指纹浏览器';
+app.setName('KernoQ');
+
+/**
+ * 数据目录迁移：旧版（FingerprintStudio）→ 新版（KernoQ）。
+ * app.getPath('userData') 依赖 app name，改名后默认会指向新目录；
+ * 这里在 ready 之前把旧目录整体改名过去，老用户的环境/代理/Cookie 不会丢。
+ */
+if (process.env.FP_SMOKE !== '1') {
+  const appDataDir = app.getPath('appData');
+  const legacyDir = join(appDataDir, 'FingerprintStudio');
+  const currentDir = join(appDataDir, 'KernoQ');
+  if (!existsSync(currentDir) && existsSync(legacyDir)) {
+    try {
+      renameSync(legacyDir, currentDir);
+    } catch {
+      /* 迁移失败时保留旧目录，下面仍按新目录启动（用户可手动改数据目录） */
+    }
+  }
+  app.setPath('userData', currentDir);
+}
 
 /** FP_SMOKE=1：使用临时数据目录并在自检后自动退出（用于打包产物验收） */
 const SMOKE = process.env.FP_SMOKE === '1';
@@ -299,7 +320,7 @@ async function createWindow(): Promise<void> {
     minHeight: 720,
     show: false,
     backgroundColor: '#0e1117',
-    title: '指纹浏览器工作台',
+    title: APP_DISPLAY_NAME,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),

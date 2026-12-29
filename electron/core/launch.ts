@@ -7,7 +7,7 @@ import type { AppPaths } from './paths';
 import type { ProfileRepo } from './profiles';
 import type { ProxyRepo } from './proxies';
 import { localeFromExit, probeExitViaProxy, type ExitInfo } from './geo';
-import { buildChromiumArgs } from './fingerprint';
+import { buildChromiumArgs, resolveStartUrls } from './fingerprint';
 import { resolveKernel } from './kernel';
 import { LocalProxyForwarder } from './proxy';
 import type { AppSettings } from './types';
@@ -197,14 +197,20 @@ export class Launcher {
         this.cleanup(profile.id, null);
         return { ok: false, error: 'WebRTC 禁用初始化失败：内核未响应调试管道，请确认内核版本不低于 144' };
       }
-      // 首屏以 about:blank 启动，脚本注入完成后再导航到用户配置的启动 URL
-      const realStart = (profile.startUrl || '').trim();
-      if (realStart && realStart !== 'about:blank') {
-        const url = /^[a-z][a-z0-9+.-]*:/i.test(realStart) ? realStart : `https://${realStart}`;
-        const pageSession = live.guard.primaryPageSession();
-        if (pageSession) {
-          live.guard.send('Page.navigate', { url }, pageSession).catch((err) => {
-            log.warn('WebRTC 禁用：导航到启动 URL 失败', { profile: profile.name, url, error: (err as Error).message });
+      // 首屏以 about:blank 启动，脚本注入完成后再导航到用户配置的启动 URL；
+      // 多个 URL 时：第一个复用当前标签页，其余用 Target.createTarget 依次新开标签。
+      const startUrls = resolveStartUrls(profile).filter((u) => u && u !== 'about:blank');
+      const pageSession = live.guard.primaryPageSession();
+      if (startUrls.length && pageSession) {
+        const [first, ...rest] = startUrls;
+        const firstUrl = /^[a-z][a-z0-9+.-]*:/i.test(first) ? first : `https://${first}`;
+        live.guard.send('Page.navigate', { url: firstUrl }, pageSession).catch((err) => {
+          log.warn('WebRTC 禁用：导航到启动 URL 失败', { profile: profile.name, url: firstUrl, error: (err as Error).message });
+        });
+        for (const u of rest) {
+          const url = /^[a-z][a-z0-9+.-]*:/i.test(u) ? u : `https://${u}`;
+          live.guard.send('Target.createTarget', { url }).catch((err) => {
+            log.warn('WebRTC 禁用：新开标签失败', { profile: profile.name, url, error: (err as Error).message });
           });
         }
       }

@@ -1,8 +1,8 @@
 {
   "name": "fingerprint-studio",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
-  "description": "指纹浏览器工作台 — 基于 fingerprint-chromium 的本地多环境启动器",
+  "description": "KernoQ指纹浏览器 — 基于 fingerprint-chromium 的本地多环境启动器",
   "main": "dist/main.cjs",
   "author": "FP Studio",
   "license": "BSD-3-Clause",
@@ -33,7 +33,7 @@
   },
   "build": {
     "appId": "com.fpstudio.launcher",
-    "productName": "FingerprintStudio",
+    "productName": "KernoQ",
     "copyright": "Copyright © 2026 FP Studio",
     "directories": {
       "output": "release",
@@ -70,7 +70,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "FingerprintStudio-Setup-${version}-x64.${ext}"
+      "artifactName": "KernoQ-Setup-${version}-x64.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -79,14 +79,14 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "指纹浏览器工作台",
+      "shortcutName": "KernoQ指纹浏览器",
       "uninstallerIcon": "build/icon.ico",
       "installerIcon": "build/icon.ico",
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": true,
       "license": "build/LICENSE.rtf",
       "include": "build/installer.nsh",
-      "artifactName": "FingerprintStudio-Setup-${version}-x64.${ext}"
+      "artifactName": "KernoQ-Setup-${version}-x64.${ext}"
     }
   }
 }

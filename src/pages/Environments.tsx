@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorText } from '../api';
 import type { Profile, ProfileListResult, SafeProxy } from '../types';
 import { Badge, Empty, Field, Modal } from '../ui';
+import { UrlPicker } from '../components/UrlPicker';
 
 interface Props {
   toast: (kind: 'ok' | 'err' | 'info', text: string) => void;
@@ -18,7 +19,14 @@ export function Environments({ toast, onEdit, onOpenSettings }: Props) {
   const [group, setGroup] = useState('');
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [batchOpen, setBatchOpen] = useState(false);
-  const [batch, setBatch] = useState({ count: 5, prefix: '环境', group: '', startIndex: 1, proxyIds: [] as string[] });
+  const [batch, setBatch] = useState({
+    count: 5,
+    prefix: '环境',
+    group: '',
+    startIndex: 1,
+    proxyIds: [] as string[],
+    startUrls: [] as string[],
+  });
   const [confirmDel, setConfirmDel] = useState<Profile | null>(null);
   const [wipe, setWipe] = useState(false);
   const [busyAll, setBusyAll] = useState(false);
@@ -140,6 +148,7 @@ export function Environments({ toast, onEdit, onOpenSettings }: Props) {
         group: batch.group,
         startIndex: Math.max(1, Number(batch.startIndex) || 1),
         proxyIds: batch.proxyIds,
+        startUrls: batch.startUrls,
       });
       toast('ok', `已批量新建 ${made.length} 个环境`);
       await reload();
@@ -404,6 +413,10 @@ export function Environments({ toast, onEdit, onOpenSettings }: Props) {
               ))}
             </select>
           </Field>
+
+          <div style={{ marginTop: 14 }}>
+            <UrlPicker value={batch.startUrls} onChange={(next) => setBatch((b) => ({ ...b, startUrls: next }))} />
+          </div>
         </Modal>
       ) : null}
 

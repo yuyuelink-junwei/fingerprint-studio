@@ -41,14 +41,21 @@ entirely through command-line flags.
   (`dns_over_https.mode=secure`) before launch; system DNS and hosts are untouched.
 - **Restart**: restart a running environment with one click (close → wait for exit → start again), keeping cookies and
   data while re-applying proxy, DNS and WebRTC settings.
+- **Multiple start URLs (presets + custom)**: when creating or editing an environment you can pick several predefined
+  sites (the KernoQ blog, shopping sites such as Taobao / JD / Amazon, streaming sites such as YouTube / Netflix /
+  Bilibili / iQiyi, music services such as Spotify / NetEase Cloud Music / QQ Music, AI sites such as ChatGPT / Claude /
+  Gemini, plus Gmail and Cloudflare) or add any custom address; each URL opens as its own tab in the given order
+  (also in the WebRTC-disabled mode).
 - **Local authenticated proxy forwarding**: the kernel's `--proxy-server` cannot carry credentials. For every running
   environment the launcher starts a local forwarding proxy on a random `127.0.0.1` port and injects HTTP Basic / SOCKS5
   upstream authentication. **If upstream authentication fails it returns 502 and blocks the launch — never a direct fallback.**
-- **Security**: proxy passwords are encrypted with Windows DPAPI (AES-256-GCM fallback); logs are redacted (passwords,
-  cookies, Authorization headers → `***`); local listeners bind to `127.0.0.1` only; renderer uses `contextIsolation`
-  with a strict CSP allow-list.
+- **Security & privacy**: proxy passwords are encrypted with Windows DPAPI (AES-256-GCM fallback); logs are redacted
+  (passwords, cookies, Authorization headers → `***`); local listeners bind to `127.0.0.1` only; renderer uses
+  `contextIsolation` with a strict CSP allow-list. **All data stays on this machine — nothing is uploaded.**
 - **Kernel management**: multi-version catalog, download with progress, mandatory SHA-256 verification, atomic
   extraction, side-by-side versions for rollback, custom kernel exe supported.
+- **Branding**: icon and brand assets come from the [kernoq-brand](https://github.com/yuyuelink-junwei/kernoq-brand)
+  repository; the settings page shows a voluntary "tip the author" QR code.
 - **One-click install**: single NSIS installer with the kernel bundled, selectable install directory, desktop shortcut,
   data-preserving upgrades, and an uninstall prompt asking whether to delete user data.
 - **Chinese UI** with the open-source [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) font
@@ -70,7 +77,7 @@ Requirements: Windows 10 / 11 x64.
    will refuse to execute it there).
 2. The installer is **not code-signed** (no certificate). If SmartScreen shows "Unknown publisher", choose
    "More info → Run anyway".
-3. After installation a "指纹浏览器工作台" (Fingerprint Studio) shortcut appears on the desktop / Start menu. The kernel is
+3. After installation a "KernoQ指纹浏览器" (KernoQ) shortcut appears on the desktop / Start menu. The kernel is
    bundled — no network download needed.
 
 > A portable build `FingerprintStudio-1.1.0-x64-portable.zip` is also offered in the same release (unzip and run
@@ -122,6 +129,7 @@ node scripts/selftest.mjs          # core logic self-test (25 checks)
 node scripts/e2e-launch.mjs        # real kernel launch, end-to-end (headless)
 node scripts/e2e-multi.mjs 6       # 6 concurrent environments isolation test
 node scripts/e2e-features.mjs      # restart / WebRTC disable / custom DNS end-to-end test
+node scripts/e2e-multiurl.mjs      # multiple start URLs open multiple tabs (headed)
 node scripts/download-kernel.mjs 158.0.8127.107   # fetch + verify kernel into build/kernel
 pnpm build:installer               # produce release/FingerprintStudio-Setup-1.0.0-x64.exe
 ```
@@ -166,6 +174,7 @@ fingerprint-studio/
 | `node scripts/e2e-launch.mjs` | real kernel launch, isolated data dir written, clean stop | pass |
 | `node scripts/e2e-multi.mjs 6` | 6 concurrent environments, distinct directories, all stopped | 6/6 pass |
 | `node scripts/e2e-features.mjs` | WebRTC disable injection (page sees `NotSupportedError`), DoH written to Local State, restart (new PID alive) | 9/9 pass |
+| `node scripts/e2e-multiurl.mjs` | multiple start URLs → multiple tabs (normal mode and WebRTC-disabled mode) | 2/2 pass |
 | `FP_SMOKE=1 dist\main.cjs` (Electron) | renderer, preload bridge, IPC, SQLite, kernel path resolution, font loading | pass |
 
 Details: [docs/验收记录.md](docs/验收记录.md) (Chinese).
@@ -187,7 +196,7 @@ Details: [docs/验收记录.md](docs/验收记录.md) (Chinese).
 
 ## Data & security
 
-- Default data directory `%APPDATA%\FingerprintStudio\data` (changeable in Settings; restart required):
+- Default data directory `%APPDATA%\KernoQ\data` (changeable in Settings; restart required):
   - `fingerprint-studio.db` (SQLite; falls back to a same-shape JSON file if `node:sqlite` is unavailable, with a hint)
   - `environments\<id>\` (per-environment `user-data-dir`)
   - `kernels\<version>\` (managed kernels)

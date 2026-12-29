@@ -3,6 +3,36 @@
 All notable changes to this project are documented here.
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.3.0] - 2026-12-29
+
+### Changed
+
+- **更名为「KernoQ指纹浏览器」**：窗口标题、侧边栏品牌、安装包/快捷方式/关于页统一改名；可执行文件与安装目录保持 ASCII 名 `KernoQ`
+  （`KernoQ.exe`、`%LOCALAPPDATA%\Programs\KernoQ`），避免非 ASCII 路径带来的兼容问题。
+- **品牌图标**：应用图标改用 [kernoq-brand](https://github.com/yuyuelink-junwei/kernoq-brand) 仓库的 `icons/icon-512.png`，
+  生成 256/128/64/48/32/16 六种尺寸的 `build/icon.ico`（安装包、窗口、快捷方式共用）。
+- **数据目录迁移**：`%APPDATA%\FingerprintStudio` → `%APPDATA%\KernoQ`，启动时若新目录不存在会自动把旧目录整体改名过去，
+  老用户的环境、代理、Cookie 不会丢。
+- 去掉侧边栏「首期支持 Windows 10/11 x64」表述，保留并强调「数据仅存本机，不上传」；README / 设置页「关于」同步说明数据仅存本机。
+
+### Added
+
+- **多启动 URL（预定义 + 自定义）**：环境新增 `startUrls`，新建/编辑环境时可点选多个预定义站点，也可手动添加任意地址：
+  - 常用：KernoQ 博客（https://blog.kernoq.top）、Gmail、Cloudflare、Muse
+  - 购物：淘宝 / 天猫 / 京东 / 拼多多 / 1688 / AliExpress / Amazon / eBay / Shopee / Temu / Lazada
+  - 影视：YouTube / Netflix / 哔哩哔哩 / 爱奇艺 / 腾讯视频 / 优酷 / 芒果 TV / Disney+
+  - 音乐：Spotify / 网易云音乐 / QQ 音乐 / Apple Music / YouTube Music / SoundCloud
+  - AI：ChatGPT / Claude / Gemini / Grok / Perplexity
+  - 工具：Google / Bing / 百度 / GitHub / X / 微博 / 知乎
+  - 启动时按顺序作为多个标签页打开（最多 12 个）；WebRTC 禁用模式下用 CDP 导航首个 URL + `Target.createTarget` 打开其余标签。
+- **设置页「打赏作者」**：展示打赏二维码（图片随包内置，`src/assets/donation-qr.jpg`），完全自愿。
+- 自测扩充到 32 项（新增预设表覆盖、URL 规整/校验/去重、多 URL 参数与禁用模式起步 3 项）；
+  新增 `scripts/e2e-multiurl.mjs`（普通模式与 WebRTC 禁用模式各打开 3 个标签页，2/2 通过）。
+
+### Fixed
+
+- 环境 `startUrl` 与新增的 `startUrls` 保持镜像（`startUrl` 恒等于第一项），旧数据、导入导出与历史脚本不受影响。
+
 ## [1.2.0] - 2026-12-28
 
 ### Fixed

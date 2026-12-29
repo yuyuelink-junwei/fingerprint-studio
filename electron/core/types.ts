@@ -97,6 +97,9 @@ export interface Profile {
 
   // 启动参数
   windowSize: { width: number; height: number };
+  /** 启动时打开的 URL（有序，可多个）；空表示 about:blank */
+  startUrls?: string[];
+  /** 兼容字段：等于 startUrls[0]，旧数据与导入导出仍使用 */
   startUrl: string;
   extraArgs: string;
 
