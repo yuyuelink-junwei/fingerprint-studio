@@ -418,7 +418,7 @@ export function validateProfile(p: Profile, kernel: KernelRelease): Issue[] {
     push('warn', 'windowSize', `窗口宽度 ${p.windowSize.width} 超出常见显示器范围（这是窗口尺寸，不是屏幕分辨率伪装）`);
   }
 
-  const disabled = SPOOFING_KEYS.filter((k) => !p.spoofing[k]);
+  const disabled = effectiveDisabledSpoofing(p);
   if (disabled.length === SPOOFING_KEYS.length) {
     push('warn', 'spoofing', '所有伪装项都被关闭，指纹基本不生效');
   }
@@ -450,6 +450,26 @@ export interface ArgPreview {
   flag: string;
   value: string;
   note?: string;
+}
+
+export type SpoofingKey = (typeof SPOOFING_KEYS)[number];
+
+/**
+ * 实际需要传给内核的 `--disable-spoofing` 项。
+ *
+ * 内核在 `--fingerprint-platform=macos/linux` 时，字体伪装会把系统字体列表替换成
+ * 对应平台的字体（PingFang / Noto 等），而 Windows 主机上这些字体并不存在，
+ * 网页上的中文会全部渲染成方框（乱码）。因此在非 Windows 平台下强制关闭字体伪装，
+ * 用真实系统字体渲染；Windows 平台不受影响，按用户配置照常伪装。
+ */
+export function effectiveDisabledSpoofing(p: Pick<Profile, 'os' | 'spoofing'>): SpoofingKey[] {
+  const keys: SpoofingKey[] = [];
+  for (const k of SPOOFING_KEYS) {
+    const off = !p.spoofing[k];
+    const forceFontOff = k === 'font' && p.os !== 'windows';
+    if (off || forceFontOff) keys.push(k);
+  }
+  return keys;
 }
 
 /** 环境编辑页“参数预览” */
@@ -494,7 +514,7 @@ export function buildArgPreview(p: Profile, kernel: KernelRelease, proxyPort: nu
       note: `系统 DNS；启动时检测到 fake-ip（VPN / 透明代理接管）会自动改用 ${DEFAULT_DOH_TEMPLATE}`,
     });
   }
-  const disabled = SPOOFING_KEYS.filter((k) => !p.spoofing[k]);
+  const disabled = effectiveDisabledSpoofing(p);
   if (disabled.length) {
     if (kernel.supportsDisableSpoofing) {
       out.push({ flag: '--disable-spoofing', value: disabled.join(','), note: '关闭指定的指纹伪装项（Chrome 144+）' });
@@ -551,7 +571,7 @@ export function buildChromiumArgs(
     args.push(`--load-extension=${extDirs.join(',')}`);
   }
 
-  const disabled = SPOOFING_KEYS.filter((k) => !p.spoofing[k]);
+  const disabled = effectiveDisabledSpoofing(p);
   if (disabled.length) {
     if (kernel.supportsDisableSpoofing) {
       args.push(`--disable-spoofing=${disabled.join(',')}`);

@@ -127,7 +127,7 @@ Prerequisites: Windows 10/11 x64, Node.js 24.x, pnpm 11.x, Git.
 pnpm install                       # install dependencies (electron, esbuild, ...)
 pnpm dev                           # dev mode (Vite HMR + Electron)
 pnpm typecheck                     # type check
-node scripts/selftest.mjs          # core logic self-test (25 checks)
+node scripts/selftest.mjs          # core logic self-test (35 checks)
 node scripts/e2e-launch.mjs        # real kernel launch, end-to-end (headless)
 node scripts/e2e-multi.mjs 6       # 6 concurrent environments isolation test
 node scripts/e2e-features.mjs      # restart / WebRTC disable / custom DNS end-to-end test
@@ -172,7 +172,7 @@ fingerprint-studio/
 
 | Command | What it covers | Last result |
 | --- | --- | --- |
-| `node scripts/selftest.mjs` | fingerprint randomization / reproducibility / locks / language-timezone pairing, flag assembly, validation, log redaction, SQLite, DPAPI, HTTP & SOCKS5 authenticated forwarding, wrong-password blocking, default kernel & migration, WebRTC disable flags, DoH validation and Local State writes | 25/25 pass |
+| `node scripts/selftest.mjs` | fingerprint randomization / reproducibility / locks / language-timezone pairing, flag assembly, validation, log redaction, SQLite, DPAPI, HTTP & SOCKS5 authenticated forwarding, wrong-password blocking, default kernel & migration, WebRTC disable flags, DoH validation and Local State writes | 35/35 pass |
 | `node scripts/e2e-launch.mjs` | real kernel launch, isolated data dir written, clean stop | pass |
 | `node scripts/e2e-multi.mjs 6` | 6 concurrent environments, distinct directories, all stopped | 6/6 pass |
 | `node scripts/e2e-features.mjs` | WebRTC disable injection (page sees `NotSupportedError`), DoH written to Local State, restart (new PID alive) | 9/9 pass |

@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.4.1] - 2026-12-29
+
+### Fixed
+
+- **打开网页中文显示成方框/乱码（又出现）**：根因是环境指纹随机到 `macos` / `linux` 平台时，内核的字体伪装会把系统字体列表替换成
+  macOS / Linux 的字体（PingFang、Noto 等），Windows 主机上没有这些字体，网页里的中文全部渲染成方框。
+  修复：非 Windows 平台下自动关闭字体伪装（`--disable-spoofing=font`），用真实系统字体渲染；Windows 平台照常按用户配置伪装。
+  实测（OCR 截图）：macos / linux 平台修复前为 `囗囗囗…`，修复后与 windows 平台一样正常显示中文。
+- 自测 35 项（新增 [12] 组：非 Windows 平台强制关闭字体伪装，Windows 不追加）。
+
 ## [1.4.0] - 2026-12-29
 
 ### Added

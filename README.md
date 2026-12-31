@@ -86,7 +86,7 @@
 pnpm install                       # 安装依赖（含 electron、esbuild）
 pnpm dev                           # 开发模式（Vite 热更新 + Electron）
 pnpm typecheck                     # 类型检查
-node scripts/selftest.mjs          # 核心逻辑自测（34 项）
+node scripts/selftest.mjs          # 核心逻辑自测（35 项）
 node scripts/e2e-launch.mjs        # 真机拉起内核的端到端测试（headless）
 node scripts/e2e-multi.mjs 6       # 并发 6 个环境隔离测试
 node scripts/e2e-features.mjs      # 重启 / WebRTC 禁用 / 自定义 DNS 端到端测试
@@ -130,7 +130,7 @@ fingerprint-studio/
 
 | 命令 | 内容 | 最近一次结果 |
 | --- | --- | --- |
-| `node scripts/selftest.mjs` | 指纹随机/可复现/锁定/语言时区配对、参数组装、矛盾检测、脱敏、SQLite、DPAPI、HTTP 与 SOCKS5 认证转发、错误密码阻断、内核默认版本与迁移、WebRTC 禁用参数、DoH 校验与 Local State 写入、UA 版本对齐与迁移、DNS 自动 DoH 决策 | 34/34 通过 |
+| `node scripts/selftest.mjs` | 指纹随机/可复现/锁定/语言时区配对、参数组装、矛盾检测、脱敏、SQLite、DPAPI、HTTP 与 SOCKS5 认证转发、错误密码阻断、内核默认版本与迁移、WebRTC 禁用参数、DoH 校验与 Local State 写入、UA 版本对齐与迁移、DNS 自动 DoH 决策 | 35/35 通过 |
 | `node scripts/e2e-launch.mjs` | 真实拉起内核、独立数据目录落盘、关闭后状态归零 | 通过 |
 | `node scripts/e2e-multi.mjs 6` | 并发 6 个环境、目录互不相同、全部可关闭 | 6/6 通过 |
 | `node scripts/e2e-features.mjs` | WebRTC 禁用注入（页面脚本看到 `NotSupportedError`）、DoH 写入 Local State、重启（PID 变化且存活） | 9/9 通过 |

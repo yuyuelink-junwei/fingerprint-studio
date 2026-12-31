@@ -580,6 +580,12 @@ export function Editor({ id, meta, toast, onBack }: Props) {
                     当前内核 {kernelRelease.major} 不支持 --disable-spoofing，关闭项只会退化为旧的 --disable-gpu-fingerprint 或无效。
                   </div>
                 ) : null}
+                {profile.os !== 'windows' ? (
+                  <div className="field-hint" style={{ marginTop: 8 }}>
+                    当前是 {profile.os} 平台指纹：Windows 上缺少该平台的系统字体，字体伪装会自动关闭（--disable-spoofing=font），
+                    否则网页中文会显示成方框。
+                  </div>
+                ) : null}
               </div>
             </div>
           ) : null}

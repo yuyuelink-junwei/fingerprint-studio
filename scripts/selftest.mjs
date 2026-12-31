@@ -137,7 +137,10 @@ check('命令行参数齐全', () => {
   assert(joined.includes(`--timezone=${profile.timezone}`), '缺少 timezone');
   assert(joined.includes('--proxy-server=http://127.0.0.1:12345'), '代理未指向本地转发端口');
   assert(joined.includes('--disable-non-proxied-udp'), '缺少 WebRTC 防泄漏开关');
-  assert(joined.includes('--disable-spoofing=audio,gpu'), '关闭项未正确拼装');
+  assert(
+    joined.includes('--disable-spoofing=' + fp.effectiveDisabledSpoofing(profile).join(',')),
+    '关闭项未正确拼装：' + fp.effectiveDisabledSpoofing(profile).join(','),
+  );
   assert(joined.includes('--user-data-dir=C:\\tmp\\ud'), '缺少 user-data-dir');
   assert(args[args.length - 1] === core.DEFAULT_START_URL, '缺少启动 URL（应为默认页）');
 });
@@ -654,6 +657,27 @@ check('启动 URL 支持 chrome:// 内置页面与 Google / 商店预设', () =>
   for (const must of ['https://accounts.google.com', 'https://chromewebstore.google.com', 'chrome://extensions']) {
     assert(urls.includes(must), '缺少预设 ' + must);
   }
+});
+
+console.log('\n[12] 中文渲染修复：非 Windows 平台强制关闭字体伪装');
+check('macos / linux 平台自动追加 --disable-spoofing=font，Windows 不追加', () => {
+  const rel = core.defaultRelease();
+  const { profile } = fp.createProfile({ name: 'zh', kernel: rel, geoMatch: false });
+  const win = { ...profile, os: 'windows', spoofing: { ...profile.spoofing, font: true } };
+  const winArgs = fp.buildChromiumArgs(win, rel, {});
+  assert(!winArgs.some((a) => a.startsWith('--disable-spoofing=font') || a.includes(',font') || a.includes('font,')), 'Windows 平台不应强制关闭字体伪装');
+  for (const os of ['macos', 'linux']) {
+    const p = { ...profile, os, spoofing: { ...profile.spoofing, font: true } };
+    const args = fp.buildChromiumArgs(p, rel, {});
+    const d = args.find((a) => a.startsWith('--disable-spoofing='));
+    assert(Boolean(d) && d.split('=')[1].split(',').includes('font'), `${os} 平台应强制关闭 font：${d}`);
+    assert(fp.effectiveDisabledSpoofing(p).includes('font'), 'effectiveDisabledSpoofing 应含 font');
+    const preview = fp.buildArgPreview(p, rel, null);
+    assert(preview.some((x) => x.flag === '--disable-spoofing' && x.value.split(',').includes('font')), '参数预览也应显示 font');
+  }
+  const p2 = { ...profile, os: 'macos', spoofing: { ...profile.spoofing, font: true, gpu: false } };
+  const d2 = fp.effectiveDisabledSpoofing(p2);
+  assert(d2.filter((k) => k === 'font').length === 1 && d2.includes('gpu'), '应保留原有 gpu 并只添加一次 font');
 });
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
